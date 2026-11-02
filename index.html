@@ -1,0 +1,1790 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <meta name="theme-color" content="#edf3f8">
+  <meta name="description" content="Campus Pool — a zero-dependency campus carpool prototype with a live passenger and rider app, plus an animated ride-matching algorithm demo.">
+  <title>Campus Pool — Share the ride</title>
+  <link rel="stylesheet" href="css/base.css">
+  <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Crect width='32' height='32' rx='9' fill='%230b7f62'/%3E%3Cpath d='M8 20c0-2 1.5-3.5 3.5-3.5h9c2 0 3.5 1.5 3.5 3.5v2H8v-2Z' fill='white'/%3E%3Ccircle cx='12' cy='22' r='2.2' fill='%230b7f62'/%3E%3Ccircle cx='20' cy='22' r='2.2' fill='%230b7f62'/%3E%3C/svg%3E">
+  <style>
+    /* ==========================================================================
+       Campus Pool — landing page (kept inline so the deliverable stays tiny and
+       the page opens directly from a folder with no extra request).
+       ========================================================================== */
+    :root {
+      --land-max: 1180px;
+      --land-pad: clamp(20px, 5vw, 40px);
+      --navy: #07111f;
+      --navy-2: #0b1a2d;
+      --mint: #10b981;
+      --sky: #22d3ee;
+      --gold: #fbbf24;
+    }
+
+    html { scroll-behavior: smooth; }
+    #product, #how, #scenarios, #under-the-hood { scroll-margin-top: 84px; }
+    html.js .reveal { opacity: 1; }
+    html.js .reveal.in { animation: reveal-in .7s var(--ease) both; }
+    @keyframes reveal-in {
+      from { opacity: 0; transform: translateY(18px); }
+      to { opacity: 1; transform: none; }
+    }
+
+    body.landing-body {
+      background:
+        radial-gradient(900px 520px at 8% -8%, rgba(16, 185, 129, .12), transparent 55%),
+        radial-gradient(800px 520px at 102% 2%, rgba(34, 211, 238, .10), transparent 52%),
+        #f3f8fb;
+      overflow-x: hidden;
+    }
+
+    .landing-wrap {
+      width: min(var(--land-max), calc(100% - var(--land-pad) * 2));
+      margin-inline: auto;
+    }
+
+    /* ----------------------------------------------------------------------
+       Header
+       ---------------------------------------------------------------------- */
+    .site-header {
+      position: sticky;
+      top: 0;
+      z-index: 60;
+      background: rgba(243, 248, 251, .92);
+      backdrop-filter: blur(14px) saturate(1.3);
+      -webkit-backdrop-filter: blur(14px) saturate(1.3);
+      border-bottom: 1px solid rgba(197, 211, 224, .55);
+    }
+    .header-inner {
+      display: flex;
+      align-items: center;
+      gap: 24px;
+      min-height: 72px;
+    }
+    .header-nav {
+      display: flex;
+      align-items: center;
+      gap: 4px;
+      margin-left: auto;
+    }
+    .header-nav a {
+      color: var(--ink-2);
+      font-size: 13.5px;
+      font-weight: 650;
+      padding: 8px 12px;
+      border-radius: 9px;
+      text-decoration: none;
+      transition: background .2s, color .2s;
+    }
+    .header-nav a:hover { background: rgba(255, 255, 255, .72); color: var(--ink); text-decoration: none; }
+    .header-actions { display: flex; align-items: center; gap: 8px; }
+    .header-actions .btn { min-height: 38px; }
+    .header-actions .btn.primary { box-shadow: 0 6px 16px rgba(11, 127, 98, .22); }
+    .header-demo { display: inline-flex; }
+
+    /* ----------------------------------------------------------------------
+       Hero
+       ---------------------------------------------------------------------- */
+    .hero { padding: clamp(40px, 6.5vw, 86px) 0 clamp(28px, 4vw, 52px); }
+    .hero-grid {
+      display: grid;
+      grid-template-columns: minmax(0, 1.02fr) minmax(0, .98fr);
+      align-items: center;
+      gap: clamp(32px, 5vw, 64px);
+    }
+    .eyebrow {
+      display: inline-flex;
+      align-items: center;
+      gap: 9px;
+      padding: 6px 12px 6px 8px;
+      border-radius: 999px;
+      border: 1px solid rgba(15, 159, 122, .22);
+      background: rgba(255, 255, 255, .66);
+      color: #0b6b53;
+      font-size: 11px;
+      font-weight: 800;
+      letter-spacing: .115em;
+      text-transform: uppercase;
+      box-shadow: 0 1px 0 rgba(255, 255, 255, .8) inset;
+    }
+    .eyebrow .live-dot {
+      width: 7px;
+      height: 7px;
+      border-radius: 50%;
+      background: var(--mint);
+      box-shadow: 0 0 0 4px rgba(16, 185, 129, .15);
+      animation: breathe 2.6s ease-in-out infinite;
+    }
+    @keyframes breathe {
+      0%, 100% { box-shadow: 0 0 0 4px rgba(16, 185, 129, .14); }
+      50% { box-shadow: 0 0 0 8px rgba(16, 185, 129, .03); }
+    }
+    .hero h1 {
+      margin: 22px 0 18px;
+      font-size: clamp(44px, 6.2vw, 70px);
+      font-weight: 850;
+      line-height: .98;
+      letter-spacing: -.052em;
+      text-wrap: balance;
+    }
+    .hero h1 .accent {
+      background: linear-gradient(100deg, #0b7f62 10%, #0ea5a0 58%, #0891b2 100%);
+      -webkit-background-clip: text;
+      background-clip: text;
+      color: transparent;
+      position: relative;
+      white-space: nowrap;
+    }
+    .hero-lede {
+      max-width: 47ch;
+      color: #436077;
+      font-size: clamp(15px, 1.55vw, 17px);
+      line-height: 1.62;
+    }
+    .hero-actions {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 10px;
+      margin-top: 26px;
+    }
+    .hero-actions .btn { min-height: 48px; padding-inline: 20px; font-size: 15px; }
+    .hero-note {
+      display: flex;
+      align-items: center;
+      gap: 8px;
+      margin-top: 16px;
+      color: var(--muted);
+      font-size: 12px;
+    }
+    .hero-note svg { width: 14px; height: 14px; color: var(--brand); flex: 0 0 auto; }
+
+    /* Hero map */
+    .hero-visual { position: relative; min-width: 0; }
+    .map-frame {
+      position: relative;
+      aspect-ratio: 1.12 / 1;
+      min-height: 380px;
+      border-radius: 28px;
+      overflow: hidden;
+      background: #081321;
+      border: 1px solid rgba(255, 255, 255, .10);
+      box-shadow:
+        0 2px 0 rgba(255, 255, 255, .55) inset,
+        0 30px 70px -24px rgba(7, 17, 31, .48),
+        0 10px 26px -14px rgba(7, 17, 31, .3);
+    }
+    .map-frame::after {
+      content: "";
+      position: absolute;
+      inset: 0;
+      border-radius: inherit;
+      box-shadow: 0 0 0 1px rgba(34, 211, 238, .06) inset;
+      pointer-events: none;
+    }
+    #heroMap { width: 100%; height: 100%; }
+    .map-topline {
+      position: absolute;
+      top: 15px;
+      left: 15px;
+      right: 15px;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 10px;
+      pointer-events: none;
+    }
+    .map-pill {
+      display: inline-flex;
+      align-items: center;
+      gap: 7px;
+      padding: 6px 10px;
+      border-radius: 999px;
+      background: rgba(7, 17, 31, .68);
+      border: 1px solid rgba(255, 255, 255, .12);
+      backdrop-filter: blur(8px);
+      color: #dbeafe;
+      font-size: 10px;
+      font-weight: 800;
+      letter-spacing: .1em;
+      text-transform: uppercase;
+    }
+    .map-pill .dot { width: 6px; height: 6px; border-radius: 50%; background: var(--mint); box-shadow: 0 0 8px var(--mint); }
+    .map-pill.time { font-family: var(--mono); letter-spacing: .04em; color: #9fb3c8; }
+
+    .map-query {
+      position: absolute;
+      left: 15px;
+      top: 58px;
+      width: min(180px, 44%);
+      padding: 10px 12px;
+      border-radius: 13px;
+      background: rgba(8, 19, 33, .72);
+      border: 1px solid rgba(255, 255, 255, .10);
+      backdrop-filter: blur(9px);
+      color: #cfe0ee;
+      pointer-events: none;
+    }
+    .map-query .q-label { font-size: 9px; letter-spacing: .12em; text-transform: uppercase; color: #7f9ab1; font-weight: 800; }
+    .map-query .q-row { display: flex; align-items: baseline; justify-content: space-between; gap: 8px; margin-top: 4px; }
+    .map-query .q-num { font-family: var(--mono); font-size: 20px; font-weight: 700; color: #f8fafc; line-height: 1; }
+    .map-query .q-unit { font-size: 10px; color: #8ea6bb; }
+    .map-query .q-bar { height: 3px; border-radius: 9px; background: rgba(255,255,255,.10); margin-top: 8px; overflow: hidden; }
+    .map-query .q-bar i {
+      display: block;
+      width: 68%;
+      height: 100%;
+      border-radius: inherit;
+      background: linear-gradient(90deg, var(--mint), var(--sky));
+      animation: qbar 4.5s var(--ease) infinite;
+    }
+    @keyframes qbar { 0%, 12% { width: 8%; } 55%, 100% { width: 68%; } }
+
+    .map-match {
+      position: absolute;
+      left: 15px;
+      right: 15px;
+      bottom: 15px;
+      padding: 12px 13px 11px;
+      border-radius: 16px;
+      background: rgba(255, 255, 255, .96);
+      border: 1px solid rgba(255, 255, 255, .7);
+      box-shadow: 0 16px 40px -12px rgba(0, 0, 0, .55);
+      color: var(--ink);
+      pointer-events: none;
+    }
+    .match-head { display: flex; align-items: center; gap: 9px; }
+    .avatar-pair { display: flex; flex: 0 0 auto; }
+    .avatar-pair .avatar { width: 32px; height: 32px; font-size: 10px; border: 2px solid #fff; }
+    .avatar-pair .avatar + .avatar { margin-left: -9px; }
+    .match-title { font-size: 12.5px; font-weight: 800; letter-spacing: -.01em; line-height: 1.25; }
+    .match-sub { font-size: 10.5px; color: var(--muted); margin-top: 1px; }
+    .match-score {
+      margin-left: auto;
+      flex: 0 0 auto;
+      display: grid;
+      place-items: center;
+      width: 36px;
+      height: 36px;
+      border-radius: 50%;
+      background: var(--brand-soft);
+      color: var(--brand-strong);
+      font-family: var(--mono);
+      font-size: 11px;
+      font-weight: 800;
+      border: 1px solid #b8ecdc;
+    }
+    .match-meta {
+      display: flex;
+      gap: 6px;
+      margin-top: 9px;
+      flex-wrap: wrap;
+    }
+    .match-meta span {
+      display: inline-flex;
+      align-items: center;
+      gap: 4px;
+      padding: 3px 7px;
+      border-radius: 999px;
+      background: #f1f6f9;
+      color: #446078;
+      font-size: 9.5px;
+      font-weight: 700;
+      white-space: nowrap;
+    }
+    .match-meta span.good { background: var(--brand-soft); color: var(--brand-strong); }
+    .match-meta svg { width: 10px; height: 10px; }
+
+    .float-proof {
+      position: absolute;
+      top: -16px;
+      right: 18px;
+      z-index: 2;
+      display: flex;
+      align-items: center;
+      gap: 7px;
+      padding: 8px 12px;
+      border-radius: 12px;
+      background: #fff;
+      border: 1px solid var(--line);
+      box-shadow: 0 14px 30px -12px rgba(7, 17, 31, .28);
+      color: var(--ink);
+      font-size: 11px;
+      font-weight: 750;
+      transform: rotate(2deg);
+    }
+    .float-proof .tick {
+      display: grid;
+      place-items: center;
+      width: 18px;
+      height: 18px;
+      border-radius: 50%;
+      background: var(--brand-soft);
+      color: var(--brand-strong);
+    }
+    .float-proof svg { width: 11px; height: 11px; }
+
+    /* ----------------------------------------------------------------------
+       Proof strip
+       ---------------------------------------------------------------------- */
+    .proof-strip {
+      margin-top: clamp(26px, 4vw, 44px);
+      border-top: 1px solid var(--line);
+      border-bottom: 1px solid var(--line);
+      background: rgba(255, 255, 255, .38);
+    }
+    .proof-grid {
+      display: grid;
+      grid-template-columns: repeat(4, minmax(0, 1fr));
+    }
+    .proof-item {
+      padding: 20px 22px;
+      border-left: 1px solid var(--line);
+      display: flex;
+      align-items: baseline;
+      gap: 10px;
+      min-width: 0;
+    }
+    .proof-item:first-child { border-left: 0; padding-left: 0; }
+    .proof-num {
+      font-size: clamp(22px, 2.4vw, 28px);
+      font-weight: 850;
+      letter-spacing: -.04em;
+      color: var(--ink);
+      white-space: nowrap;
+    }
+    .proof-num.pass { color: var(--brand-strong); }
+    .proof-label { font-size: 11.5px; color: var(--muted); line-height: 1.35; }
+
+    /* ----------------------------------------------------------------------
+       Section scaffolding
+       ---------------------------------------------------------------------- */
+    .section { padding: clamp(58px, 8vw, 100px) 0; }
+    .section-head { max-width: 720px; margin-bottom: clamp(30px, 4vw, 46px); }
+    .section-head.center { margin-inline: auto; text-align: center; }
+    .section-kicker {
+      display: inline-flex;
+      align-items: center;
+      gap: 8px;
+      color: var(--brand-strong);
+      font-size: 10.5px;
+      font-weight: 850;
+      letter-spacing: .14em;
+      text-transform: uppercase;
+      margin-bottom: 12px;
+    }
+    .section-kicker::before {
+      content: "";
+      width: 20px;
+      height: 2px;
+      border-radius: 2px;
+      background: currentColor;
+      opacity: .55;
+    }
+    .section-head.center .section-kicker::after {
+      content: "";
+      width: 20px;
+      height: 2px;
+      border-radius: 2px;
+      background: currentColor;
+      opacity: .55;
+    }
+    .section h2 {
+      font-size: clamp(30px, 4vw, 46px);
+      font-weight: 840;
+      letter-spacing: -.045em;
+      line-height: 1.04;
+      text-wrap: balance;
+    }
+    .section-head p {
+      margin-top: 14px;
+      color: #4e6a80;
+      font-size: 15.5px;
+      line-height: 1.65;
+      max-width: 60ch;
+    }
+    .section-head.center p { margin-inline: auto; }
+
+    /* ----------------------------------------------------------------------
+       Two paths
+       ---------------------------------------------------------------------- */
+    .path-grid {
+      display: grid;
+      grid-template-columns: repeat(2, minmax(0, 1fr));
+      gap: 20px;
+    }
+    .path-card {
+      position: relative;
+      display: flex;
+      flex-direction: column;
+      overflow: hidden;
+      background: #fff;
+      border: 1px solid var(--line);
+      border-radius: 24px;
+      box-shadow: 0 1px 2px rgba(11, 23, 42, .04);
+      transition: transform .35s var(--ease), box-shadow .35s var(--ease), border-color .35s;
+    }
+    .path-card:hover {
+      transform: translateY(-3px);
+      box-shadow: 0 26px 60px -28px rgba(7, 17, 31, .3);
+      border-color: #bfd4e3;
+    }
+    .path-visual {
+      position: relative;
+      height: 310px;
+      overflow: hidden;
+      border-bottom: 1px solid var(--line);
+    }
+    .path-visual.passenger {
+      background:
+        radial-gradient(420px 300px at 20% 0%, #dff7ef, transparent 68%),
+        radial-gradient(420px 300px at 100% 90%, #e0f2fe, transparent 62%),
+        #f7fbfd;
+    }
+    .path-visual.passenger::before {
+      content: "";
+      position: absolute;
+      inset: 0;
+      background-image: linear-gradient(rgba(15, 159, 122, .05) 1px, transparent 1px), linear-gradient(90deg, rgba(15, 159, 122, .05) 1px, transparent 1px);
+      background-size: 28px 28px;
+      mask-image: linear-gradient(to bottom, #000, transparent 75%);
+    }
+    .path-visual.demo {
+      background:
+        radial-gradient(460px 300px at 85% 0%, rgba(34, 211, 238, .18), transparent 62%),
+        radial-gradient(400px 300px at 10% 100%, rgba(16, 185, 129, .16), transparent 60%),
+        #081321;
+    }
+    .mini-phone {
+      position: absolute;
+      left: 50%;
+      bottom: -58px;
+      width: 260px;
+      transform: translateX(-50%);
+      border-radius: 30px;
+      background: #fff;
+      border: 6px solid #0b172a;
+      box-shadow: 0 28px 60px -18px rgba(7, 17, 31, .42);
+      overflow: hidden;
+      transition: transform .5s var(--ease);
+    }
+    .path-card:hover .mini-phone { transform: translateX(-50%) translateY(-6px); }
+    .mini-notch {
+      width: 82px;
+      height: 18px;
+      margin: 0 auto;
+      border-radius: 0 0 12px 12px;
+      background: #0b172a;
+    }
+    .mini-screen { padding: 10px 14px 16px; }
+    .mini-topbar { display: flex; align-items: center; justify-content: space-between; font-size: 8px; color: var(--muted); font-weight: 700; }
+    .mini-topbar .mini-brand { display: inline-flex; align-items: center; gap: 4px; color: var(--ink); font-size: 10px; font-weight: 850; }
+    .mini-topbar .mini-brand i {
+      width: 13px;
+      height: 13px;
+      border-radius: 4px;
+      background: linear-gradient(145deg, #14b98d, #087a5d);
+      display: inline-block;
+    }
+    .mini-route {
+      margin-top: 9px;
+      border: 1px solid var(--line);
+      border-radius: 12px;
+      background: var(--surface-2);
+      padding: 9px 10px;
+    }
+    .mini-route-row { display: flex; align-items: center; gap: 7px; font-size: 9px; font-weight: 700; color: var(--ink-2); }
+    .mini-route-row + .mini-route-row { margin-top: 7px; padding-top: 7px; border-top: 1px dashed var(--line-strong); }
+    .mini-route-row .pin { width: 7px; height: 7px; border-radius: 50%; flex: 0 0 auto; }
+    .mini-route-row .pin.a { background: var(--brand); box-shadow: 0 0 0 2px var(--brand-soft); }
+    .mini-route-row .pin.b { background: var(--indigo); box-shadow: 0 0 0 2px #e0e7ff; }
+    .mini-route-row span:last-child { margin-left: auto; font-size: 8px; color: var(--muted); font-weight: 600; }
+    .mini-search {
+      margin-top: 10px;
+      border-radius: 12px;
+      background: #0b172a;
+      color: #fff;
+      padding: 10px 11px;
+    }
+    .mini-search-top { display: flex; align-items: center; justify-content: space-between; font-size: 8px; letter-spacing: .08em; text-transform: uppercase; color: #93c5fd; font-weight: 800; }
+    .mini-search-top .pulse { width: 5px; height: 5px; border-radius: 50%; background: var(--sky); box-shadow: 0 0 0 3px rgba(34, 211, 238, .18); }
+    .mini-person { display: flex; align-items: center; gap: 7px; margin-top: 8px; }
+    .mini-person .av { width: 24px; height: 24px; border-radius: 50%; display: grid; place-items: center; background: #d1fae5; color: #065f46; font-size: 8px; font-weight: 850; }
+    .mini-person b { display: block; font-size: 9.5px; line-height: 1.2; }
+    .mini-person small { display: block; font-size: 7.5px; color: #8ea6bb; margin-top: 1px; }
+    .mini-person .score { margin-left: auto; font-size: 8px; font-weight: 800; color: var(--gold); }
+    .mini-bar { height: 3px; border-radius: 4px; background: rgba(255,255,255,.12); margin-top: 9px; overflow: hidden; }
+    .mini-bar i { display: block; height: 100%; width: 76%; background: linear-gradient(90deg, var(--mint), var(--sky)); border-radius: inherit; }
+
+    .mini-demo-map {
+      position: absolute;
+      inset: 16px 16px 76px;
+      border-radius: 16px;
+      overflow: hidden;
+      border: 1px solid rgba(255, 255, 255, .10);
+      background: #0a1524;
+    }
+    .mini-demo-map svg { width: 100%; height: 100%; }
+    .mini-stagebar {
+      position: absolute;
+      left: 16px;
+      right: 16px;
+      bottom: 16px;
+      display: flex;
+      align-items: center;
+      gap: 5px;
+      padding: 9px 10px;
+      border-radius: 12px;
+      background: rgba(11, 26, 45, .88);
+      border: 1px solid rgba(255, 255, 255, .10);
+      backdrop-filter: blur(8px);
+      color: #b9cedd;
+      font-size: 8px;
+      font-weight: 750;
+    }
+    .mini-stagebar .stage-dot { width: 14px; height: 14px; border-radius: 50%; border: 1px solid rgba(255,255,255,.2); display: grid; place-items: center; font-size: 6px; color: #7f9ab1; flex: 0 0 auto; }
+    .mini-stagebar .stage-dot.on { background: var(--mint); color: #04150f; border-color: transparent; }
+    .mini-stagebar .stage-name { margin-left: 4px; font-size: 8.5px; color: #e2e8f0; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+    .mini-stagebar .stage-count { margin-left: auto; font-family: var(--mono); color: #7f9ab1; font-size: 7.5px; white-space: nowrap; }
+
+    .path-body { padding: 24px 26px 26px; display: flex; flex-direction: column; gap: 10px; flex: 1; }
+    .path-tag {
+      display: inline-flex;
+      align-self: flex-start;
+      align-items: center;
+      gap: 6px;
+      padding: 4px 9px;
+      border-radius: 999px;
+      background: var(--brand-soft);
+      color: var(--brand-strong);
+      font-size: 9.5px;
+      font-weight: 850;
+      letter-spacing: .1em;
+      text-transform: uppercase;
+    }
+    .path-tag.cyan { background: #e0f7fb; color: #0e7490; }
+    .path-body h3 { font-size: 23px; font-weight: 830; letter-spacing: -.03em; }
+    .path-body p { color: #526d83; font-size: 14px; line-height: 1.6; }
+    .path-list { display: flex; flex-direction: column; gap: 7px; margin-top: 2px; }
+    .path-list li { display: flex; align-items: flex-start; gap: 8px; font-size: 12.5px; color: var(--ink-2); }
+    .path-list svg { width: 13px; height: 13px; color: var(--brand); flex: 0 0 auto; margin-top: 2px; }
+    .path-actions { display: flex; align-items: center; justify-content: space-between; gap: 12px; margin-top: auto; padding-top: 14px; }
+    .path-actions .btn { min-height: 40px; }
+    .path-link-note { font-size: 10.5px; color: var(--muted-2); font-family: var(--mono); }
+
+    /* ----------------------------------------------------------------------
+       How it works
+       ---------------------------------------------------------------------- */
+    .how-grid {
+      display: grid;
+      grid-template-columns: minmax(0, .86fr) minmax(0, 1.14fr);
+      gap: clamp(34px, 5vw, 72px);
+      align-items: start;
+    }
+    .how-intro { position: sticky; top: 104px; }
+    .formula-card {
+      margin-top: 26px;
+      padding: 18px;
+      border-radius: 18px;
+      background: #0b172a;
+      color: #dbeafe;
+      border: 1px solid rgba(255, 255, 255, .1);
+      box-shadow: 0 20px 45px -26px rgba(7, 17, 31, .6);
+    }
+    .formula-card .fc-label {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      font-size: 9.5px;
+      font-weight: 850;
+      letter-spacing: .13em;
+      text-transform: uppercase;
+      color: #7f9ab1;
+    }
+    .formula-card .fc-label span:last-child { font-family: var(--mono); letter-spacing: .02em; color: #34d399; text-transform: none; }
+    .formula-card code {
+      display: block;
+      margin-top: 12px;
+      color: #f8fafc;
+      font-family: var(--mono);
+      font-size: 13px;
+      line-height: 1.7;
+      white-space: normal;
+    }
+    .formula-card code b { color: var(--gold); font-weight: 650; }
+    .formula-card code i { color: var(--sky); font-style: normal; }
+    .condition-list { display: flex; flex-direction: column; gap: 8px; margin-top: 16px; }
+    .condition-list li {
+      display: flex;
+      align-items: center;
+      gap: 9px;
+      padding: 9px 11px;
+      border-radius: 10px;
+      border: 1px solid var(--line);
+      background: rgba(255, 255, 255, .56);
+      font-size: 12px;
+      font-weight: 650;
+      color: var(--ink-2);
+    }
+    .condition-list .check {
+      display: grid;
+      place-items: center;
+      width: 18px;
+      height: 18px;
+      border-radius: 6px;
+      background: var(--brand-soft);
+      color: var(--brand-strong);
+      flex: 0 0 auto;
+    }
+    .condition-list svg { width: 11px; height: 11px; }
+    .condition-list .cond-tag { margin-left: auto; font-family: var(--mono); font-size: 9.5px; color: var(--muted-2); }
+
+    .steps { display: flex; flex-direction: column; gap: 12px; }
+    .step {
+      position: relative;
+      display: grid;
+      grid-template-columns: 42px minmax(0, 1fr) auto;
+      gap: 16px;
+      align-items: start;
+      padding: 20px 20px 20px 18px;
+      border-radius: 18px;
+      background: rgba(255, 255, 255, .74);
+      border: 1px solid var(--line);
+      transition: background .25s, border-color .25s, transform .25s var(--ease);
+    }
+    .step:hover { background: #fff; border-color: #c9dbe7; transform: translateX(3px); }
+    .step-num {
+      display: grid;
+      place-items: center;
+      width: 42px;
+      height: 42px;
+      border-radius: 13px;
+      background: #ecf7f3;
+      color: var(--brand-strong);
+      font-family: var(--mono);
+      font-size: 12px;
+      font-weight: 800;
+      border: 1px solid #c9eee1;
+    }
+    .step h3 { font-size: 16px; font-weight: 800; letter-spacing: -.02em; }
+    .step p { margin-top: 5px; color: #58738a; font-size: 13px; line-height: 1.55; }
+    .step .step-tag {
+      align-self: center;
+      padding: 4px 8px;
+      border-radius: 7px;
+      background: var(--surface-3);
+      color: var(--muted);
+      font-family: var(--mono);
+      font-size: 9px;
+      white-space: nowrap;
+    }
+
+    /* ----------------------------------------------------------------------
+       Scenarios (dark band)
+       ---------------------------------------------------------------------- */
+    .scenario-band {
+      position: relative;
+      overflow: hidden;
+      background: #07111f;
+      color: #f8fafc;
+    }
+    .scenario-band::before {
+      content: "";
+      position: absolute;
+      inset: 0;
+      background:
+        radial-gradient(760px 420px at 12% 0%, rgba(16, 185, 129, .16), transparent 58%),
+        radial-gradient(700px 420px at 100% 20%, rgba(34, 211, 238, .1), transparent 55%),
+        linear-gradient(rgba(255, 255, 255, .028) 1px, transparent 1px),
+        linear-gradient(90deg, rgba(255, 255, 255, .028) 1px, transparent 1px);
+      background-size: auto, auto, 56px 56px, 56px 56px;
+      mask-image: linear-gradient(to bottom, #000 0%, #000 72%, transparent 100%);
+      pointer-events: none;
+    }
+    .scenario-band .landing-wrap { position: relative; z-index: 1; }
+    .scenario-head {
+      display: flex;
+      align-items: flex-end;
+      justify-content: space-between;
+      gap: 24px;
+      margin-bottom: 34px;
+    }
+    .scenario-head .section-kicker { color: #34d399; }
+    .scenario-head h2 { color: #f8fafc; }
+    .scenario-head p { color: #93a9bd; margin-top: 12px; max-width: 58ch; font-size: 15px; line-height: 1.65; }
+    .proof-badge {
+      display: inline-flex;
+      align-items: center;
+      gap: 8px;
+      padding: 8px 13px;
+      border-radius: 999px;
+      border: 1px solid rgba(52, 211, 153, .28);
+      background: rgba(52, 211, 153, .08);
+      color: #6ee7b7;
+      font-size: 11.5px;
+      font-weight: 750;
+      white-space: nowrap;
+      flex: 0 0 auto;
+    }
+    .proof-badge .pb-dot {
+      width: 7px;
+      height: 7px;
+      border-radius: 50%;
+      background: #34d399;
+      box-shadow: 0 0 0 4px rgba(52, 211, 153, .13);
+    }
+    .proof-badge.fail { border-color: rgba(248, 113, 113, .35); background: rgba(248, 113, 113, .08); color: #fca5a5; }
+    .proof-badge.fail .pb-dot { background: #f87171; box-shadow: 0 0 0 4px rgba(248, 113, 113, .13); }
+    .scenario-grid {
+      display: grid;
+      grid-template-columns: repeat(5, minmax(0, 1fr));
+      gap: 10px;
+    }
+    .scenario-card {
+      display: flex;
+      flex-direction: column;
+      gap: 7px;
+      min-height: 148px;
+      padding: 15px 14px 13px;
+      border-radius: 15px;
+      border: 1px solid rgba(255, 255, 255, .09);
+      background: rgba(255, 255, 255, .035);
+      color: #f8fafc;
+      text-decoration: none;
+      transition: transform .25s var(--ease), border-color .25s, background .25s;
+    }
+    .scenario-card:hover {
+      transform: translateY(-3px);
+      border-color: rgba(34, 211, 238, .38);
+      background: rgba(255, 255, 255, .062);
+      text-decoration: none;
+    }
+    .scenario-top { display: flex; align-items: center; justify-content: space-between; gap: 8px; }
+    .scenario-id { font-family: var(--mono); font-size: 10px; font-weight: 750; color: #34d399; letter-spacing: .04em; }
+    .difficulty-dot { width: 6px; height: 6px; border-radius: 50%; background: #64748b; box-shadow: 0 0 0 3px rgba(100, 116, 139, .12); }
+    .difficulty-dot.Easy { background: #4ade80; box-shadow: 0 0 0 3px rgba(74, 222, 128, .12); }
+    .difficulty-dot.Medium { background: #fbbf24; box-shadow: 0 0 0 3px rgba(251, 191, 36, .12); }
+    .difficulty-dot.Hard { background: #fb7185; box-shadow: 0 0 0 3px rgba(251, 113, 133, .12); }
+    .scenario-title { font-size: 13px; font-weight: 750; letter-spacing: -.01em; line-height: 1.28; }
+    .scenario-copy {
+      font-size: 10.5px;
+      line-height: 1.5;
+      color: #8ea6bb;
+      display: -webkit-box;
+      -webkit-line-clamp: 3;
+      -webkit-box-orient: vertical;
+      overflow: hidden;
+    }
+    .scenario-open {
+      margin-top: auto;
+      padding-top: 8px;
+      display: inline-flex;
+      align-items: center;
+      gap: 5px;
+      font-size: 9.5px;
+      font-weight: 750;
+      color: #67e8f9;
+      opacity: .8;
+      transition: opacity .2s, gap .2s;
+    }
+    .scenario-card:hover .scenario-open { opacity: 1; gap: 8px; }
+    .scenario-open svg { width: 10px; height: 10px; }
+    .scenario-foot {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      flex-wrap: wrap;
+      gap: 12px;
+      margin-top: 24px;
+      color: #7f9ab1;
+      font-size: 11.5px;
+    }
+    .scenario-foot a { color: #a5f3fc; }
+    .scenario-foot .mono { font-family: var(--mono); font-size: 10px; }
+
+    /* ----------------------------------------------------------------------
+       Tech
+       ---------------------------------------------------------------------- */
+    .tech-grid {
+      display: grid;
+      grid-template-columns: repeat(3, minmax(0, 1fr));
+      gap: 16px;
+    }
+    .tech-card {
+      padding: 22px;
+      border-radius: 18px;
+      background: rgba(255, 255, 255, .72);
+      border: 1px solid var(--line);
+    }
+    .tech-icon {
+      display: grid;
+      place-items: center;
+      width: 38px;
+      height: 38px;
+      border-radius: 11px;
+      background: var(--brand-soft);
+      color: var(--brand-strong);
+      margin-bottom: 14px;
+    }
+    .tech-card:nth-child(2) .tech-icon { background: #e0f7fb; color: #0e7490; }
+    .tech-card:nth-child(3) .tech-icon { background: #fff6df; color: #b45309; }
+    .tech-icon svg { width: 19px; height: 19px; }
+    .tech-card h3 { font-size: 15px; font-weight: 800; }
+    .tech-card p { margin-top: 6px; color: #58738a; font-size: 12.5px; line-height: 1.6; }
+    .tech-card code { font-family: var(--mono); font-size: 10.5px; color: var(--muted); }
+
+    /* ----------------------------------------------------------------------
+       CTA + footer
+       ---------------------------------------------------------------------- */
+    .cta-band {
+      position: relative;
+      overflow: hidden;
+      border-radius: 26px;
+      padding: clamp(28px, 4.5vw, 48px);
+      background:
+        radial-gradient(500px 280px at 100% 0%, rgba(34, 211, 238, .26), transparent 60%),
+        linear-gradient(120deg, #075e4a, #0b7f62 48%, #0e7490);
+      color: #fff;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 28px;
+      box-shadow: 0 30px 70px -34px rgba(8, 95, 74, .65);
+    }
+    .cta-band::before {
+      content: "";
+      position: absolute;
+      width: 320px;
+      height: 320px;
+      right: -90px;
+      top: -160px;
+      border-radius: 50%;
+      border: 1px solid rgba(255, 255, 255, .16);
+      box-shadow: 0 0 0 34px rgba(255, 255, 255, .04), 0 0 0 70px rgba(255, 255, 255, .025);
+      pointer-events: none;
+    }
+    .cta-band h2 { font-size: clamp(26px, 3.4vw, 38px); font-weight: 840; letter-spacing: -.04em; line-height: 1.06; }
+    .cta-band p { margin-top: 9px; color: rgba(236, 254, 255, .82); font-size: 13.5px; max-width: 52ch; line-height: 1.55; }
+    .cta-actions { display: flex; gap: 9px; flex: 0 0 auto; flex-wrap: wrap; position: relative; z-index: 1; }
+    .cta-actions .btn.light { background: #fff; border-color: #fff; color: #075e4a; }
+    .cta-actions .btn.light:hover { background: #ecfdf5; }
+    .cta-actions .btn.outline-light { background: rgba(255, 255, 255, .08); border-color: rgba(255, 255, 255, .38); color: #fff; }
+    .cta-actions .btn.outline-light:hover { background: rgba(255, 255, 255, .16); }
+
+    .site-footer { padding: 34px 0 46px; }
+    .footer-inner {
+      display: flex;
+      align-items: flex-start;
+      justify-content: space-between;
+      flex-wrap: wrap;
+      gap: 22px;
+      padding-top: 26px;
+      border-top: 1px solid var(--line);
+    }
+    .footer-note { max-width: 44ch; color: var(--muted); font-size: 11.5px; line-height: 1.6; margin-top: 8px; }
+    .footer-links { display: flex; flex-wrap: wrap; gap: 18px; font-size: 12px; font-weight: 650; }
+    .footer-links a { color: var(--ink-2); }
+    .footer-links a:hover { color: var(--brand-strong); }
+    .footer-meta { width: 100%; display: flex; justify-content: space-between; flex-wrap: wrap; gap: 10px; color: var(--muted-2); font-size: 10.5px; padding-top: 16px; border-top: 1px dashed var(--line); }
+
+    /* ----------------------------------------------------------------------
+       Responsive
+       ---------------------------------------------------------------------- */
+    @media (max-width: 1080px) {
+      .scenario-grid { grid-template-columns: repeat(4, minmax(0, 1fr)); }
+      .float-proof { right: 10px; }
+    }
+    @media (max-width: 960px) {
+      .hero-grid { grid-template-columns: 1fr; gap: 38px; }
+      .hero-copy { max-width: 700px; }
+      .hero-visual { max-width: 680px; width: 100%; margin-inline: auto; }
+      .map-frame { min-height: 420px; }
+      .how-grid { grid-template-columns: 1fr; }
+      .how-intro { position: static; }
+      .tech-grid { grid-template-columns: 1fr; }
+      .tech-card { display: grid; grid-template-columns: auto 1fr; column-gap: 14px; align-items: start; }
+      .tech-icon { grid-row: span 2; margin-bottom: 0; }
+      .tech-card h3 { align-self: end; }
+    }
+    @media (max-width: 820px) {
+      .header-nav { display: none; }
+      .header-actions { margin-left: auto; }
+      .path-grid { grid-template-columns: 1fr; }
+      .scenario-grid { grid-template-columns: repeat(3, minmax(0, 1fr)); }
+      .scenario-head { align-items: flex-start; flex-direction: column; gap: 16px; }
+      .cta-band { flex-direction: column; align-items: flex-start; }
+      .proof-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+      .proof-item:nth-child(3) { border-left: 0; padding-left: 0; }
+      .proof-item:nth-child(n+3) { border-top: 1px solid var(--line); }
+    }
+    @media (max-width: 620px) {
+      .header-inner { min-height: 64px; gap: 12px; }
+      .header-demo { display: none; }
+      .header-actions .btn { padding-inline: 14px; }
+      .hero { padding-top: 34px; }
+      .hero h1 { font-size: clamp(40px, 12vw, 54px); }
+      .hero h1 .accent { white-space: normal; }
+      .hero-actions .btn { flex: 1 1 auto; }
+      .hero-note { align-items: flex-start; }
+      .map-frame { min-height: 0; aspect-ratio: .94 / 1; border-radius: 22px; }
+      .map-query { display: none; }
+      .float-proof { top: -13px; right: 12px; font-size: 10px; padding: 6px 9px; }
+      .map-topline { top: 10px; left: 10px; right: 10px; }
+      .map-match { left: 10px; right: 10px; bottom: 10px; padding: 10px 11px; }
+      .match-title { font-size: 11.5px; }
+      .match-sub { font-size: 9.5px; }
+      .match-meta span { font-size: 8.5px; }
+      .proof-item { padding: 15px 12px; display: block; }
+      .proof-num { font-size: 22px; }
+      .proof-label { margin-top: 2px; font-size: 10.5px; }
+      .section { padding: 56px 0; }
+      .section-head p { font-size: 14.5px; }
+      .path-visual { height: 286px; }
+      .path-body { padding: 20px 20px 22px; }
+      .path-actions { align-items: flex-start; flex-direction: column; gap: 8px; }
+      .path-actions .btn { width: 100%; }
+      .step { grid-template-columns: 38px minmax(0, 1fr); gap: 13px; padding: 16px; }
+      .step-num { width: 38px; height: 38px; }
+      .step .step-tag { display: none; }
+      .scenario-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+      .scenario-card { min-height: 142px; padding: 13px 12px; }
+      .scenario-copy { -webkit-line-clamp: 3; }
+      .cta-actions { width: 100%; }
+      .cta-actions .btn { flex: 1 1 auto; }
+      .footer-inner { flex-direction: column; }
+    }
+    @media (max-width: 360px) {
+      .eyebrow { font-size: 9.5px; letter-spacing: .09em; padding-right: 10px; }
+      .float-proof { display: none; }
+    }
+    @media (max-width: 340px) {
+      .scenario-grid { grid-template-columns: 1fr; }
+      .scenario-card { min-height: 0; }
+      .logo-word { display: none; }
+    }
+
+    @media (prefers-reduced-motion: reduce) {
+      html.js .reveal { opacity: 1; transform: none; }
+      html.js .reveal.in { animation: none; }
+      .map-query .q-bar i, .eyebrow .live-dot { animation: none; }
+      .path-card:hover .mini-phone { transform: translateX(-50%); }
+      .step:hover { transform: none; }
+    }
+  </style>
+</head>
+<body class="landing-body">
+  <a class="skip-link" href="#main">Skip to content</a>
+
+  <header class="site-header">
+    <div class="landing-wrap header-inner">
+      <a class="brand" href="index.html" aria-label="Campus Pool home">
+        <span class="mark" aria-hidden="true">
+          <svg viewBox="0 0 24 24" fill="none">
+            <path d="M4.5 15.2c0-1.5 1.2-2.7 2.7-2.7h9.6c1.5 0 2.7 1.2 2.7 2.7v2.3H4.5v-2.3Z" fill="currentColor" opacity=".95"/>
+            <path d="M7.2 12.5 8.6 9h6.8l1.4 3.5" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"/>
+            <circle cx="8.4" cy="16.9" r="1.7" fill="#0b5f4b"/>
+            <circle cx="15.6" cy="16.9" r="1.7" fill="#0b5f4b"/>
+          </svg>
+        </span>
+        <span class="word logo-word">Campus <span>Pool</span></span>
+      </a>
+
+      <nav class="header-nav" aria-label="Main navigation">
+        <a href="#product">The prototype</a>
+        <a href="#how">How it works</a>
+        <a href="#scenarios">Scenarios</a>
+        <a href="#under-the-hood">Under the hood</a>
+      </nav>
+
+      <div class="header-actions">
+        <a class="btn ghost header-demo" href="demo.html">Algorithm demo</a>
+        <a class="btn primary" href="app.html">
+          Open the app
+          <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" aria-hidden="true"><path d="M5 12h14M13 6l6 6-6 6"/></svg>
+        </a>
+      </div>
+    </div>
+  </header>
+
+  <main id="main" tabindex="-1">
+    <!-- Hero -->
+    <section class="hero">
+      <div class="landing-wrap">
+        <div class="hero-grid">
+          <div class="hero-copy">
+            <span class="eyebrow"><span class="live-dot" aria-hidden="true"></span> Campus mobility · working prototype</span>
+            <h1>Share the ride.<br>Keep the campus <span class="accent">moving.</span></h1>
+            <p class="hero-lede">
+              A two-sided carpool prototype for campus commutes. Real matching logic,
+              real route geometry, and a live passenger &amp; rider app — built entirely
+              in plain HTML, CSS and JavaScript.
+            </p>
+            <div class="hero-actions">
+              <a class="btn primary lg" href="app.html">
+                Open the app
+                <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" aria-hidden="true"><path d="M5 12h14M13 6l6 6-6 6"/></svg>
+              </a>
+              <a class="btn lg" href="demo.html">
+                <svg width="15" height="15" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><path d="M8 5.5v13l10-6.5-10-6.5Z"/></svg>
+                Watch the algorithm
+              </a>
+            </div>
+            <div class="hero-note">
+              <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" aria-hidden="true"><path d="M20 7 9.5 17.5 4 12"/></svg>
+              No installs. No network. No build step — just open the folder and ride.
+            </div>
+          </div>
+
+          <div class="hero-visual">
+            <div class="float-proof" aria-hidden="true">
+              <span class="tick">
+                <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="3"><path d="M20 7 9.5 17.5 4 12"/></svg>
+              </span>
+              10 / 10 engine checks
+            </div>
+            <div class="map-frame">
+              <canvas id="heroMap" role="img" aria-label="Map of the synthetic campus city showing a passenger route from Hostel Block A to Metro Station, a rider route from Hostel Block B, and pickup and drop search areas."></canvas>
+              <div class="map-topline" aria-hidden="true">
+                <span class="map-pill"><span class="dot"></span> Matching live</span>
+                <span class="map-pill time">08:30</span>
+              </div>
+              <div class="map-query" aria-hidden="true">
+                <div class="q-label">Offers screened</div>
+                <div class="q-row"><span class="q-num">3</span><span class="q-unit">of 4 riders</span></div>
+                <div class="q-bar"><i></i></div>
+              </div>
+              <div class="map-match" aria-hidden="true">
+                <div class="match-head">
+                  <div class="avatar-pair">
+                    <span class="avatar" style="background:linear-gradient(145deg,#c7f5e6,#9be7cf);color:#065f46">MI</span>
+                    <span class="avatar" style="background:linear-gradient(145deg,#fde68a,#fcd34d);color:#78350f">AN</span>
+                  </div>
+                  <div>
+                    <div class="match-title">Meera matched with Arjun</div>
+                    <div class="match-sub">Hostel Block A → Metro Station</div>
+                  </div>
+                  <span class="match-score">4.8</span>
+                </div>
+                <div class="match-meta">
+                  <span class="good">
+                    <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2"><path d="M20 7 9.5 17.5 4 12"/></svg>
+                    Best match
+                  </span>
+                  <span>+0.4 km detour</span>
+                  <span>2 seats free</span>
+                  <span>08:30</span>
+                </div>
+              </div>
+            </div>
+          </div>
+        </div>
+
+        <div class="proof-strip reveal">
+          <div class="proof-grid">
+            <div class="proof-item">
+              <span class="proof-num" id="statNodes">1,022</span>
+              <span class="proof-label">road nodes in the synthetic city graph</span>
+            </div>
+            <div class="proof-item">
+              <span class="proof-num">10</span>
+              <span class="proof-label">teaching scenarios, each with expected results</span>
+            </div>
+            <div class="proof-item">
+              <span class="proof-num">12</span>
+              <span class="proof-label">campus landmarks, from hostels to the metro</span>
+            </div>
+            <div class="proof-item">
+              <span class="proof-num pass" id="statChecks">10 / 10</span>
+              <span class="proof-label">algorithm self-tests passing in this browser</span>
+            </div>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <!-- Two paths -->
+    <section class="section" id="product">
+      <div class="landing-wrap">
+        <div class="section-head reveal">
+          <span class="section-kicker">Two ways in</span>
+          <h2>Pick a side. Or watch the maths.</h2>
+          <p>
+            The prototype has two front doors: a working passenger and rider app for the
+            whole ride lifecycle, and a stage-by-stage algorithm demo that shows why a
+            match was accepted or rejected.
+          </p>
+        </div>
+
+        <div class="path-grid">
+          <article class="path-card reveal">
+            <div class="path-visual passenger" aria-hidden="true">
+              <div class="mini-phone">
+                <div class="mini-notch"></div>
+                <div class="mini-screen">
+                  <div class="mini-topbar">
+                    <span class="mini-brand"><i></i> Campus Pool</span>
+                    <span>08:30</span>
+                  </div>
+                  <div class="mini-route">
+                    <div class="mini-route-row"><span class="pin a"></span><span>Hostel Block A</span><span>Now</span></div>
+                    <div class="mini-route-row"><span class="pin b"></span><span>Metro Station</span><span>1 seat</span></div>
+                  </div>
+                  <div class="mini-search">
+                    <div class="mini-search-top"><span>Matching you…</span><span class="pulse"></span></div>
+                    <div class="mini-person">
+                      <span class="av">AN</span>
+                      <span><b>Arjun Nair</b><small>Hostel B → Metro · 4W</small></span>
+                      <span class="score">4.8 ★</span>
+                    </div>
+                    <div class="mini-bar"><i></i></div>
+                  </div>
+                </div>
+              </div>
+            </div>
+            <div class="path-body">
+              <span class="path-tag">Passenger + rider app</span>
+              <h3>A whole ride, end to end.</h3>
+              <p>
+                Request a seat, watch eligible riders appear live, accept an offer, share
+                an OTP, ride, and rate the trip. Open two tabs to play both sides.
+              </p>
+              <ul class="path-list">
+                <li><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" aria-hidden="true"><path d="M20 7 9.5 17.5 4 12"/></svg>Shared state syncs across tabs on the same device</li>
+                <li><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" aria-hidden="true"><path d="M20 7 9.5 17.5 4 12"/></svg>Split view, single-phone view, and safety flows</li>
+                <li><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" aria-hidden="true"><path d="M20 7 9.5 17.5 4 12"/></svg>Deterministic demo data — reset any time</li>
+              </ul>
+              <div class="path-actions">
+                <a class="btn primary" href="app.html">Launch the app</a>
+                <span class="path-link-note">app.html</span>
+              </div>
+            </div>
+          </article>
+
+          <article class="path-card reveal">
+            <div class="path-visual demo" aria-hidden="true">
+              <div class="mini-demo-map">
+                <svg viewBox="0 0 420 230" role="img" aria-label="Stylised campus map with two routes and search areas">
+                  <defs>
+                    <radialGradient id="heroGlow" cx="50%" cy="50%" r="50%">
+                      <stop offset="0" stop-color="#34d399" stop-opacity=".2"/>
+                      <stop offset="1" stop-color="#34d399" stop-opacity="0"/>
+                    </radialGradient>
+                    <filter id="softGlow" x="-30%" y="-30%" width="160%" height="160%">
+                      <feGaussianBlur stdDeviation="3" result="b"/>
+                      <feMerge><feMergeNode in="b"/><feMergeNode in="SourceGraphic"/></feMerge>
+                    </filter>
+                  </defs>
+                  <rect width="420" height="230" fill="#0a1524"/>
+                  <circle cx="95" cy="170" r="100" fill="url(#heroGlow)"/>
+                  <g stroke="#16273d" stroke-width="1.5">
+                    <path d="M0 38h420M0 76h420M0 114h420M0 152h420M0 190h420"/>
+                    <path d="M38 0v230M76 0v230M114 0v230M152 0v230M190 0v230M228 0v230M266 0v230M304 0v230M342 0v230M380 0v230"/>
+                  </g>
+                  <g stroke="#1d3450" stroke-width="2.4" fill="none">
+                    <path d="M0 76h420M0 190h420M114 0v230M304 0v230"/>
+                  </g>
+                  <circle cx="120" cy="170" r="44" fill="rgba(34,211,238,.08)" stroke="rgba(34,211,238,.5)" stroke-width="1" stroke-dasharray="4 4"/>
+                  <circle cx="300" cy="62" r="40" fill="rgba(129,140,248,.08)" stroke="rgba(129,140,248,.5)" stroke-width="1" stroke-dasharray="4 4"/>
+                  <path d="M120 170 160 165 205 140 245 120 275 85 300 62" fill="none" stroke="#34d399" stroke-width="3.2" stroke-linecap="round" stroke-linejoin="round" filter="url(#softGlow)"/>
+                  <path d="M86 196 120 170" fill="none" stroke="#fbbf24" stroke-width="2.2" stroke-linecap="round" stroke-dasharray="3 4"/>
+                  <circle cx="120" cy="170" r="5.5" fill="#0a1524" stroke="#34d399" stroke-width="2.5"/>
+                  <circle cx="300" cy="62" r="5.5" fill="#0a1524" stroke="#818cf8" stroke-width="2.5"/>
+                  <circle cx="205" cy="140" r="3.6" fill="#fbbf24" filter="url(#softGlow)"/>
+                  <circle cx="86" cy="196" r="4" fill="#fbbf24"/>
+                  <g fill="#7f9ab1" font-family="system-ui,sans-serif" font-size="7.5" font-weight="600">
+                    <text x="126" y="186">Hostel A</text>
+                    <text x="306" y="50">Metro</text>
+                    <text x="76" y="212">Hostel B</text>
+                  </g>
+                </svg>
+              </div>
+              <div class="mini-stagebar">
+                <span class="stage-dot on">1</span>
+                <span class="stage-dot">2</span>
+                <span class="stage-dot">3</span>
+                <span class="stage-dot">4</span>
+                <span class="stage-dot">5</span>
+                <span class="stage-name">Intersect search areas</span>
+                <span class="stage-count">5 / 12</span>
+              </div>
+            </div>
+            <div class="path-body">
+              <span class="path-tag cyan">Algorithm demo</span>
+              <h3>See the matching, step by step.</h3>
+              <p>
+                Ten hand-tuned scenarios trace the real engine: build paths, index nodes,
+                intersect pickup and drop search areas, rank riders, then verify every
+                condition.
+              </p>
+              <ul class="path-list">
+                <li><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" aria-hidden="true"><path d="M20 7 9.5 17.5 4 12"/></svg>Bounding-box and circle search shapes</li>
+                <li><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" aria-hidden="true"><path d="M20 7 9.5 17.5 4 12"/></svg>Inverted-index and score overlays on the map</li>
+                <li><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" aria-hidden="true"><path d="M20 7 9.5 17.5 4 12"/></svg>Reject cascades, time windows, and seat checks</li>
+              </ul>
+              <div class="path-actions">
+                <a class="btn primary" href="demo.html">Open the demo</a>
+                <span class="path-link-note">demo.html</span>
+              </div>
+            </div>
+          </article>
+        </div>
+      </div>
+    </section>
+
+    <!-- How it works -->
+    <section class="section" id="how">
+      <div class="landing-wrap">
+        <div class="how-grid">
+          <div class="how-intro reveal">
+            <div class="section-head" style="margin-bottom:0">
+              <span class="section-kicker">How it works</span>
+              <h2>Four steps from request to ride.</h2>
+              <p>
+                The demo does not fake its animation. Every stage is generated from a
+                real matching run, so the map, the numbers and the reject reasons always
+                agree with the engine.
+              </p>
+            </div>
+
+            <div class="formula-card" aria-label="Detour formula">
+              <div class="fc-label"><span>Detour score</span><span>lower is better</span></div>
+              <code>detour = route deviation<br>&nbsp;&nbsp;+ <i>2 × (d(R<sub>S</sub>, X<sub>a</sub>) + d(R<sub>D</sub>, X<sub>b</sub>))</i></code>
+            </div>
+
+            <ul class="condition-list" aria-label="Matching conditions">
+              <li><span class="check"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="3" aria-hidden="true"><path d="M20 7 9.5 17.5 4 12"/></svg></span>Time window compatible <span class="cond-tag">±10 min</span></li>
+              <li><span class="check"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="3" aria-hidden="true"><path d="M20 7 9.5 17.5 4 12"/></svg></span>Free seats available <span class="cond-tag">seats ≥ 1</span></li>
+              <li><span class="check"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="3" aria-hidden="true"><path d="M20 7 9.5 17.5 4 12"/></svg></span>Rider travels the right way <span class="cond-tag">direction &gt; 0</span></li>
+              <li><span class="check"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="3" aria-hidden="true"><path d="M20 7 9.5 17.5 4 12"/></svg></span>Vehicle &amp; preference match <span class="cond-tag">any / women-only</span></li>
+            </ul>
+          </div>
+
+          <ol class="steps reveal" aria-label="Matching pipeline">
+            <li class="step">
+              <span class="step-num" aria-hidden="true">01</span>
+              <div>
+                <h3>Build the city and route paths</h3>
+                <p>A 14 × 9 grid is densified into a ~1,000-node road graph. Dijkstra builds the passenger route and each rider's route, with cumulative distances for slicing.</p>
+              </div>
+              <span class="step-tag">City · Dijkstra</span>
+            </li>
+            <li class="step">
+              <span class="step-num" aria-hidden="true">02</span>
+              <div>
+                <h3>Index every node, then query search areas</h3>
+                <p>Pickup and drop points each get a search area — a paper-style lat/lng bounding box or a circle. An inverted index maps nodes to riders, so the demo can light up the intersection.</p>
+              </div>
+              <span class="step-tag">C<sub>S</sub> ∩ C<sub>D</sub></span>
+            </li>
+            <li class="step">
+              <span class="step-num" aria-hidden="true">03</span>
+              <div>
+                <h3>Rank by detour, then check the fine print</h3>
+                <p>Only riders whose pickup and drop both intersect the areas survive. They are ranked by detour score, then checked for direction, seats, time and preferences.</p>
+              </div>
+              <span class="step-tag">rank · filter</span>
+            </li>
+            <li class="step">
+              <span class="step-num" aria-hidden="true">04</span>
+              <div>
+                <h3>Offer the ride and keep the trace</h3>
+                <p>The best eligible rider becomes the offer. Reject it and the queue cascades to the next candidate — each step replayable in the demo and visible to both sides of the app.</p>
+              </div>
+              <span class="step-tag">offer · cascade</span>
+            </li>
+          </ol>
+        </div>
+      </div>
+    </section>
+
+    <!-- Scenarios -->
+    <section class="section scenario-band" id="scenarios">
+      <div class="landing-wrap">
+        <div class="scenario-head reveal">
+          <div>
+            <span class="section-kicker">Scenario library</span>
+            <h2>Ten cases. One honest engine.</h2>
+            <p>
+              Each scenario isolates a different failure mode or edge case. Click any card
+              to open the demo at that scenario and step through the real trace.
+            </p>
+          </div>
+          <span class="proof-badge" id="proofBadge" role="status">
+            <span class="pb-dot" aria-hidden="true"></span>
+            <span id="proofText">Running engine self-tests…</span>
+          </span>
+        </div>
+
+        <div class="scenario-grid" id="scenarioGrid" aria-label="Scenario library">
+          <noscript><p style="color:#93a9bd">Enable JavaScript to browse the scenario library.</p></noscript>
+        </div>
+
+        <div class="scenario-foot">
+          <span>Outcomes are computed, not scripted. The <code class="mono">expected</code> values exist only for the self-test.</span>
+          <a href="demo.html?selftest=1">Run the full self-test in the demo →</a>
+        </div>
+      </div>
+    </section>
+
+    <!-- Under the hood -->
+    <section class="section" id="under-the-hood">
+      <div class="landing-wrap">
+        <div class="section-head reveal">
+          <span class="section-kicker">Under the hood</span>
+          <h2>Built like a lab, not a mockup.</h2>
+          <p>
+            The same pure engine drives the animation, the app's matching results and the
+            self-tests. No frameworks, no bundler, no network — just files you can open.
+          </p>
+        </div>
+
+        <div class="tech-grid">
+          <article class="tech-card reveal">
+            <span class="tech-icon" aria-hidden="true">
+              <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><path d="M8 4h8v4H8zM6 8h12v5a6 6 0 0 1-12 0V8Z"/><path d="M12 19v3M8 22h8"/></svg>
+            </span>
+            <h3>A pure shared engine</h3>
+            <p>DOM-free matching in <code>js/engine.js</code>. The app and the demo call the same <code>match()</code> function, so results cannot drift apart.</p>
+          </article>
+          <article class="tech-card reveal">
+            <span class="tech-icon" aria-hidden="true">
+              <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><circle cx="6" cy="6" r="2.2"/><circle cx="18" cy="7" r="2.2"/><circle cx="9" cy="18" r="2.2"/><path d="M8 7.2l7.8-.2M7 8l1.4 7.6M16.6 9l-6 7.4"/></svg>
+            </span>
+            <h3>A synthetic campus city</h3>
+            <p>1,022 road nodes, 1,120 segments and 12 landmarks. Same geometry everywhere: app map, demo map, route lengths and the search areas.</p>
+          </article>
+          <article class="tech-card reveal">
+            <span class="tech-icon" aria-hidden="true">
+              <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><path d="M12 3l8 4v5c0 5-3.4 8-8 9-4.6-1-8-4-8-9V7l8-4Z"/><path d="M8.5 12l2.4 2.4L16 9.5"/></svg>
+            </span>
+            <h3>Honest, local state</h3>
+            <p>Lifecycle state lives in <code>js/store.js</code> with localStorage and BroadcastChannel, plus an in-memory fallback. Reset any time from Settings.</p>
+          </article>
+        </div>
+
+        <div class="cta-band reveal" style="margin-top: clamp(44px, 6vw, 76px)">
+          <div>
+            <h2>Two sides. One shared ride.</h2>
+            <p>Open the app to request a seat or drive a route. Or open the demo and see exactly why the match happens.</p>
+          </div>
+          <div class="cta-actions">
+            <a class="btn light" href="app.html">Open the app</a>
+            <a class="btn outline-light" href="demo.html">Watch the algorithm</a>
+          </div>
+        </div>
+      </div>
+    </section>
+  </main>
+
+  <footer class="site-footer">
+    <div class="landing-wrap">
+      <div class="footer-inner">
+        <div>
+          <a class="brand" href="index.html" aria-label="Campus Pool home">
+            <span class="mark" aria-hidden="true">
+              <svg viewBox="0 0 24 24" fill="none">
+                <path d="M4.5 15.2c0-1.5 1.2-2.7 2.7-2.7h9.6c1.5 0 2.7 1.2 2.7 2.7v2.3H4.5v-2.3Z" fill="currentColor" opacity=".95"/>
+                <path d="M7.2 12.5 8.6 9h6.8l1.4 3.5" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"/>
+                <circle cx="8.4" cy="16.9" r="1.7" fill="#0b5f4b"/>
+                <circle cx="15.6" cy="16.9" r="1.7" fill="#0b5f4b"/>
+              </svg>
+            </span>
+            <span class="word">Campus <span>Pool</span></span>
+          </a>
+          <p class="footer-note">
+            An academic prototype for campus ride-pooling. Algorithm based on
+            Schreieck et al. (2016); all people, routes and rides are synthetic.
+          </p>
+        </div>
+        <nav class="footer-links" aria-label="Footer">
+          <a href="app.html">Passenger &amp; rider app</a>
+          <a href="demo.html">Algorithm demo</a>
+          <a href="demo.html?selftest=1">Self-test</a>
+          <a href="README.md">Read the notes</a>
+        </nav>
+        <div class="footer-meta">
+          <span>Plain HTML · CSS · JavaScript. No frameworks, no dependencies.</span>
+          <span>Works offline from <code class="mono">file://</code></span>
+        </div>
+      </div>
+    </div>
+  </footer>
+
+  <script src="js/city.js"></script>
+  <script src="js/engine.js"></script>
+  <script src="js/scenarios.js"></script>
+  <script>
+    (function () {
+      'use strict';
+      document.documentElement.classList.add('js');
+
+      var City = window.CP && window.CP.City;
+      var Scenarios = window.CP && window.CP.Scenarios;
+      var reduceMotion = window.matchMedia &&
+        window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+
+      /* ----------------------------------------------------------------
+         Scenario library
+         ---------------------------------------------------------------- */
+      var grid = document.getElementById('scenarioGrid');
+      if (grid && Scenarios) {
+        var frag = document.createDocumentFragment();
+        Scenarios.scenarios.forEach(function (s) {
+          var a = document.createElement('a');
+          a.className = 'scenario-card';
+          a.href = 'demo.html?scenario=' + encodeURIComponent(s.id);
+          a.setAttribute('aria-label', s.id + ' — ' + s.title + '. Open this scenario in the algorithm demo.');
+          a.innerHTML =
+            '<span class="scenario-top">' +
+              '<span class="scenario-id">' + s.id + '</span>' +
+              '<span class="difficulty-dot ' + s.difficulty + '" title="' + s.difficulty + ' difficulty"></span>' +
+            '</span>' +
+            '<span class="scenario-title">' + s.title + '</span>' +
+            '<span class="scenario-copy">' + s.teaches + '</span>' +
+            '<span class="scenario-open">Open scenario' +
+              '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" aria-hidden="true"><path d="M5 12h14M13 6l6 6-6 6"/></svg>' +
+            '</span>';
+          frag.appendChild(a);
+        });
+        grid.appendChild(frag);
+      }
+
+      /* ----------------------------------------------------------------
+         Live self-test status
+         ---------------------------------------------------------------- */
+      function paintProof() {
+        if (!Scenarios) return;
+        try {
+          var results = Scenarios.runSelfTests();
+          var passed = results.filter(function (r) { return r.pass; }).length;
+          var badge = document.getElementById('proofBadge');
+          var text = document.getElementById('proofText');
+          var stat = document.getElementById('statChecks');
+          if (text) text.textContent = passed + ' / ' + results.length + ' checks pass';
+          if (stat) stat.textContent = passed + ' / ' + results.length;
+          if (badge && passed !== results.length) badge.classList.add('fail');
+          if (stat) stat.title = results.map(function (r) {
+            return r.id + ' ' + (r.pass ? 'pass' : 'FAIL') + ' — ' + r.title;
+          }).join('\n');
+        } catch (err) {
+          var t = document.getElementById('proofText');
+          if (t) t.textContent = 'Self-test could not run';
+        }
+      }
+      if ('requestIdleCallback' in window) {
+        window.requestIdleCallback(paintProof, { timeout: 1200 });
+      } else {
+        window.setTimeout(paintProof, 60);
+      }
+
+      /* ----------------------------------------------------------------
+         Hero map
+         ---------------------------------------------------------------- */
+      var canvas = document.getElementById('heroMap');
+      if (!canvas || !City) return;
+      var ctx = canvas.getContext('2d');
+      var view = { w: 0, h: 0, scale: 1, ox: 0, oy: 0 };
+      var DPR = Math.min(2, window.devicePixelRatio || 1);
+      var routeA = City.shortestPath('Hostel Block A', 'Metro Station');
+      var routeB = City.shortestPath('Hostel Block B', 'Metro Station');
+      var pickup = City.landmarkPoint('Hostel Block A');
+      var drop = City.landmarkPoint('Metro Station');
+
+      var BLOCKS = [];
+      (function () {
+        function hash(x, y) {
+          var n = Math.sin(x * 127.1 + y * 311.7) * 43758.5453;
+          return n - Math.floor(n);
+        }
+        for (var y = 0; y < 8; y += 1) {
+          for (var x = 0; x < 13; x += 1) {
+            var h = hash(x, y);
+            BLOCKS.push({
+              x: x, y: y,
+              kind: h > .88 ? 'park' : h < .08 ? 'water' : (h > .55 ? 'alt' : 'block')
+            });
+          }
+        }
+      })();
+
+      function resize() {
+        var rect = canvas.getBoundingClientRect();
+        var w = Math.max(1, Math.round(rect.width));
+        var h = Math.max(1, Math.round(rect.height));
+        view.w = w;
+        view.h = h;
+        view.scale = Math.min((w - 30) / 13, (h - 30) / 8);
+        view.ox = (w - 13 * view.scale) / 2;
+        view.oy = (h - 8 * view.scale) / 2;
+        canvas.width = Math.round(w * DPR);
+        canvas.height = Math.round(h * DPR);
+        ctx.setTransform(DPR, 0, 0, DPR, 0, 0);
+        draw(0);
+      }
+
+      function sx(x) { return view.ox + x * view.scale; }
+      function sy(y) { return view.oy + y * view.scale; }
+
+      function roundRect(x, y, w, h, r) {
+        r = Math.min(r, w / 2, h / 2);
+        ctx.beginPath();
+        ctx.moveTo(x + r, y);
+        ctx.arcTo(x + w, y, x + w, y + h, r);
+        ctx.arcTo(x + w, y + h, x, y + h, r);
+        ctx.arcTo(x, y + h, x, y, r);
+        ctx.arcTo(x, y, x + w, y, r);
+        ctx.closePath();
+      }
+
+      function pathPoints(path) {
+        if (!path || !path.nodes) return [];
+        return path.nodes.map(function (n) { return { x: sx(n.x), y: sy(n.y) }; });
+      }
+
+      function drawRoute(points, color, width, glow, dash) {
+        if (!points.length) return;
+        ctx.save();
+        ctx.lineJoin = 'round';
+        ctx.lineCap = 'round';
+        if (glow) {
+          ctx.beginPath();
+          points.forEach(function (p, i) { i ? ctx.lineTo(p.x, p.y) : ctx.moveTo(p.x, p.y); });
+          ctx.strokeStyle = color;
+          ctx.globalAlpha = .18;
+          ctx.lineWidth = width + 9;
+          ctx.stroke();
+          ctx.globalAlpha = 1;
+        }
+        ctx.beginPath();
+        points.forEach(function (p, i) { i ? ctx.lineTo(p.x, p.y) : ctx.moveTo(p.x, p.y); });
+        ctx.setLineDash(dash || []);
+        ctx.strokeStyle = color;
+        ctx.lineWidth = width;
+        ctx.stroke();
+        ctx.restore();
+      }
+
+      var ptsA = pathPoints(routeA);
+      var ptsB = pathPoints(routeB);
+
+      function cumulative(points) {
+        var out = [0];
+        for (var i = 1; i < points.length; i += 1) {
+          out.push(out[i - 1] + Math.hypot(points[i].x - points[i - 1].x, points[i].y - points[i - 1].y));
+        }
+        return out;
+      }
+      var cumA = cumulative(ptsA);
+      var cumB = cumulative(ptsB);
+
+      function pointAt(points, cum, t) {
+        if (!points.length) return null;
+        var target = t * cum[cum.length - 1];
+        for (var i = 1; i < points.length; i += 1) {
+          if (cum[i] >= target) {
+            var seg = cum[i] - cum[i - 1] || 1;
+            var k = (target - cum[i - 1]) / seg;
+            return {
+              x: points[i - 1].x + (points[i].x - points[i - 1].x) * k,
+              y: points[i - 1].y + (points[i].y - points[i - 1].y) * k
+            };
+          }
+        }
+        return points[points.length - 1];
+      }
+
+      function draw(time) {
+        var w = view.w;
+        var h = view.h;
+        var s = view.scale;
+        ctx.clearRect(0, 0, w, h);
+
+        ctx.fillStyle = '#081321';
+        ctx.fillRect(0, 0, w, h);
+
+        var wash = ctx.createRadialGradient(w * .18, h * .1, 0, w * .18, h * .1, Math.max(w, h) * .85);
+        wash.addColorStop(0, 'rgba(16,185,129,.10)');
+        wash.addColorStop(.55, 'rgba(34,211,238,.03)');
+        wash.addColorStop(1, 'rgba(0,0,0,0)');
+        ctx.fillStyle = wash;
+        ctx.fillRect(0, 0, w, h);
+
+        // Blocks.
+        BLOCKS.forEach(function (b) {
+          var x = sx(b.x) + s * .06;
+          var y = sy(b.y) + s * .06;
+          var ww = s * .88;
+          var hh = s * .88;
+          var fill = b.kind === 'park' ? '#0d2a24' : b.kind === 'water' ? '#0b2133' : b.kind === 'alt' ? '#101f32' : '#0e1b2c';
+          ctx.fillStyle = fill;
+          roundRect(x, y, ww, hh, Math.max(1, s * .045));
+          ctx.fill();
+        });
+
+        // Roads by class.
+        var groups = { local: [], arterial: [], highway: [] };
+        City.geoEdges.forEach(function (e) {
+          var a = City.nodes.get(e.a);
+          var b = City.nodes.get(e.b);
+          if (a && b) groups[e.type].push([a, b]);
+        });
+        var widths = { local: Math.max(.8, s * .05), arterial: Math.max(1.3, s * .085), highway: Math.max(1.8, s * .12) };
+        var colors = { local: '#182a40', arterial: '#1f3854', highway: '#274766' };
+        ['local', 'arterial', 'highway'].forEach(function (type) {
+          ctx.beginPath();
+          groups[type].forEach(function (pair) {
+            ctx.moveTo(sx(pair[0].x), sy(pair[0].y));
+            ctx.lineTo(sx(pair[1].x), sy(pair[1].y));
+          });
+          ctx.strokeStyle = colors[type];
+          ctx.lineWidth = widths[type];
+          ctx.lineCap = 'round';
+          ctx.stroke();
+        });
+
+        // Search areas.
+        var pulse = reduceMotion ? 0 : (Math.sin((time || 0) / 900) + 1) / 2;
+        function area(px, py, radiusUnits, color) {
+          ctx.save();
+          ctx.beginPath();
+          ctx.arc(sx(px), sy(py), radiusUnits * s, 0, Math.PI * 2);
+          ctx.fillStyle = color.replace('ALPHA', '.06');
+          ctx.fill();
+          ctx.setLineDash([4, 5]);
+          ctx.strokeStyle = color.replace('ALPHA', String(.42 + pulse * .18));
+          ctx.lineWidth = 1;
+          ctx.stroke();
+          ctx.restore();
+        }
+        area(pickup.x, pickup.y, 3.05, 'rgba(34,211,238,ALPHA)');
+        area(drop.x, drop.y, 2.7, 'rgba(129,140,248,ALPHA)');
+
+        // Routes.
+        drawRoute(ptsB, '#5f7c94', Math.max(1.4, s * .055), false, [5, 5]);
+        drawRoute(ptsA, '#d9f99d', Math.max(1.4, s * .06), false, [2, 5]);
+        drawRoute(ptsA, '#34d399', Math.max(2.2, s * .085), true);
+
+        // Landmarks + labels.
+        var labels = [
+          ['Hostel Block A', 'Hostel A', 1, 1],
+          ['Hostel Block B', 'Hostel B', 1, 1],
+          ['Metro Station', 'Metro', -1, -1],
+          ['Central Library', 'Library', 1, -1]
+        ];
+        labels.forEach(function (entry) {
+          var lm = City.LANDMARKS.filter(function (l) { return l.name === entry[0]; })[0];
+          if (!lm) return;
+          var x = sx(lm.x);
+          var y = sy(lm.y);
+          ctx.beginPath();
+          ctx.arc(x, y, Math.max(2, s * .07), 0, Math.PI * 2);
+          ctx.fillStyle = 'rgba(226,236,247,.9)';
+          ctx.fill();
+          ctx.font = '600 ' + Math.max(7, Math.round(s * .15)) + 'px system-ui, sans-serif';
+          ctx.fillStyle = 'rgba(160,184,204,.92)';
+          ctx.textAlign = entry[2] < 0 ? 'right' : 'left';
+          ctx.textBaseline = entry[3] < 0 ? 'bottom' : 'top';
+          ctx.fillText(entry[1], x + entry[2] * s * .17, y + entry[3] * s * .15);
+        });
+
+        // Animated cars.
+        var t = reduceMotion ? 0.42 : ((time || 0) / 16000) % 1;
+        var carA = pointAt(ptsA, cumA, t);
+        var carB = pointAt(ptsB, cumB, (t + .45) % 1);
+        function car(p, color) {
+          if (!p) return;
+          ctx.save();
+          ctx.beginPath();
+          ctx.arc(p.x, p.y, Math.max(4, s * .16), 0, Math.PI * 2);
+          ctx.fillStyle = 'rgba(52,211,153,.18)';
+          ctx.fill();
+          ctx.beginPath();
+          ctx.arc(p.x, p.y, Math.max(2.1, s * .085), 0, Math.PI * 2);
+          ctx.fillStyle = color;
+          ctx.shadowColor = color;
+          ctx.shadowBlur = 12;
+          ctx.fill();
+          ctx.restore();
+        }
+        car(carA, '#34d399');
+        car(carB, '#94a3b8');
+
+        // Pickup / drop markers.
+        function marker(p, color, cover) {
+          if (!p) return;
+          var x = sx(p.x);
+          var y = sy(p.y);
+          ctx.save();
+          ctx.beginPath();
+          ctx.arc(x, y, Math.max(5, s * .22), 0, Math.PI * 2);
+          ctx.fillStyle = 'rgba(8,19,33,.88)';
+          ctx.fill();
+          ctx.lineWidth = 2.2;
+          ctx.strokeStyle = color;
+          ctx.stroke();
+          ctx.beginPath();
+          ctx.arc(x, y, Math.max(1.8, s * .07), 0, Math.PI * 2);
+          ctx.fillStyle = color;
+          ctx.fill();
+          if (cover) {
+            ctx.beginPath();
+            ctx.arc(x, y, Math.max(5, s * .22) + 5 + pulse * 5, 0, Math.PI * 2);
+            ctx.globalAlpha = .22;
+            ctx.strokeStyle = color;
+            ctx.lineWidth = 1;
+            ctx.stroke();
+            ctx.globalAlpha = 1;
+          }
+          ctx.restore();
+        }
+        marker(pickup, '#22d3ee', true);
+        marker(drop, '#818cf8', true);
+
+        // Compass + scale.
+        ctx.save();
+        ctx.font = '600 ' + Math.max(7, Math.round(s * .13)) + 'px ui-monospace, monospace';
+        ctx.fillStyle = 'rgba(143,166,187,.55)';
+        ctx.textAlign = 'right';
+        ctx.fillText('N ↑', w - 20, h - 22);
+        ctx.textAlign = 'left';
+        ctx.fillText('0', 20, h - 22);
+        ctx.fillRect(29, h - 26, s * 1.6, 2);
+        ctx.fillText('0.4 km', 29 + s * 1.6 + 5, h - 22);
+        ctx.restore();
+      }
+
+      function loop(time) {
+        draw(time);
+        window.requestAnimationFrame(loop);
+      }
+
+      if ('ResizeObserver' in window) {
+        new ResizeObserver(resize).observe(canvas);
+      } else {
+        window.addEventListener('resize', resize);
+      }
+      resize();
+      if (!reduceMotion) window.requestAnimationFrame(loop);
+
+      /* ----------------------------------------------------------------
+         Reveal on scroll
+         ---------------------------------------------------------------- */
+      var revealables = document.querySelectorAll('.reveal');
+      if (reduceMotion || !('IntersectionObserver' in window)) {
+        revealables.forEach(function (el) { el.classList.add('in'); });
+      } else {
+        var io = new IntersectionObserver(function (entries) {
+          entries.forEach(function (entry) {
+            if (entry.isIntersecting) {
+              entry.target.classList.add('in');
+              io.unobserve(entry.target);
+            }
+          });
+        }, { rootMargin: '0px 0px -8% 0px', threshold: .08 });
+        revealables.forEach(function (el) { io.observe(el); });
+      }
+    })();
+  </script>
+</body>
+</html>

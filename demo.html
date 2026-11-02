@@ -1,0 +1,167 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <meta name="theme-color" content="#0a1220">
+  <title>Campus Pool — Algorithm Demo</title>
+  <link rel="stylesheet" href="css/base.css">
+  <link rel="stylesheet" href="css/demo.css">
+  <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Crect width='32' height='32' rx='9' fill='%230b7f62'/%3E%3Cpath d='M8 20c0-2 1.5-3.5 3.5-3.5h9c2 0 3.5 1.5 3.5 3.5v2H8v-2Z' fill='white'/%3E%3Ccircle cx='12' cy='22' r='2.2' fill='%230b7f62'/%3E%3Ccircle cx='20' cy='22' r='2.2' fill='%230b7f62'/%3E%3C/svg%3E">
+</head>
+<body>
+  <div class="demo-app">
+    <header class="demo-topbar">
+      <a class="brand" href="index.html" aria-label="Campus Pool home">
+        <span class="mark" aria-hidden="true">
+          <svg viewBox="0 0 24 24" fill="none">
+            <path d="M4.5 15.2c0-1.5 1.2-2.7 2.7-2.7h9.6c1.5 0 2.7 1.2 2.7 2.7v2.3H4.5v-2.3Z" fill="currentColor" opacity=".95"/>
+            <path d="M7.2 12.5 8.6 9h6.8l1.4 3.5" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"/>
+            <circle cx="8.4" cy="16.9" r="1.7" fill="#0b5f4b"/>
+            <circle cx="15.6" cy="16.9" r="1.7" fill="#0b5f4b"/>
+          </svg>
+        </span>
+        <span class="word">Campus <span>Pool</span></span>
+      </a>
+      <div class="top-divider" aria-hidden="true"></div>
+      <div class="top-select">
+        <label for="scenarioSelect">Scenario</label>
+        <select id="scenarioSelect" class="select" aria-label="Choose a scenario"></select>
+      </div>
+      <div class="top-actions">
+        <button id="shapeToggle" class="top-toggle" type="button" aria-pressed="true" title="Toggle search shape (bounding box / circle)">
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" aria-hidden="true"><rect x="4" y="4" width="16" height="16" rx="2"/><circle cx="12" cy="12" r="3.2"/></svg>
+          <span id="shapeLabel">Bounding box</span>
+        </button>
+        <button id="labelsToggle" class="top-toggle" type="button" aria-pressed="false" title="Show node order labels">
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" aria-hidden="true"><path d="M5 7h14M5 12h9M5 17h11"/></svg>
+          <span>Node labels</span>
+        </button>
+        <button id="indexToggle" class="top-toggle" type="button" aria-pressed="false" title="Show inverted index overlay">
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" aria-hidden="true"><rect x="4" y="5" width="16" height="14" rx="2"/><path d="M4 10h16M9 10v9"/></svg>
+          <span>Inverted index</span>
+        </button>
+        <button id="narrationToggle" class="top-toggle" type="button" aria-pressed="true" title="Toggle narration captions">
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" aria-hidden="true"><path d="M5 6h14v9H9l-4 4V6Z"/><path d="M8 9h8M8 12h5"/></svg>
+          <span>Narration</span>
+        </button>
+        <button id="legendToggle" class="top-toggle" type="button" aria-pressed="false" title="Toggle legend">
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" aria-hidden="true"><circle cx="7" cy="7" r="2"/><circle cx="7" cy="17" r="2"/><path d="M12 7h7M12 17h7"/></svg>
+          <span>Legend</span>
+        </button>
+        <a class="top-link" href="app.html">Open the app →</a>
+      </div>
+    </header>
+
+    <main class="demo-main">
+      <section class="map-wrap" aria-label="Animated city map">
+        <canvas id="map" tabindex="0" aria-label="City map with rider routes, passenger pickup and drop, search areas and algorithm results. Use the playback controls below to move through stages."></canvas>
+
+        <div class="map-hud" id="mapHud" aria-hidden="true"></div>
+
+        <div class="map-tooltip" id="mapTooltip" role="tooltip"></div>
+
+        <details class="legend" id="legend">
+          <summary>Map legend</summary>
+          <div class="legend-body">
+            <div class="legend-row"><span class="legend-swatch" style="background:#22c55e"></span> Active rider / offer</div>
+            <div class="legend-row"><span class="legend-swatch ring"></span> Passenger pickup</div>
+            <div class="legend-row"><span class="legend-swatch sq" style="background:transparent;border:2px solid #f8fafc"></span> Drop flag</div>
+            <div class="legend-row"><span class="legend-swatch sq" style="background:rgba(34,211,238,.25);border-color:#22d3ee"></span> Pickup search area C<sub>S</sub></div>
+            <div class="legend-row"><span class="legend-swatch sq" style="background:rgba(129,140,248,.22);border-color:#818cf8"></span> Drop search area C<sub>D</sub></div>
+            <div class="legend-row"><span class="legend-swatch" style="background:#22d3ee"></span> Pickup intersection nodes</div>
+            <div class="legend-row"><span class="legend-swatch" style="background:#818cf8"></span> Drop intersection nodes</div>
+            <div class="legend-row"><span class="legend-swatch line" style="background:#fbbf24"></span> Best match / winner</div>
+            <div class="legend-row"><span class="legend-swatch line" style="background:#ef4444"></span> Rejected / failed condition</div>
+            <div class="legend-row"><span class="legend-swatch line" style="background:#64748b"></span> Other rider routes</div>
+          </div>
+        </details>
+
+        <div class="map-caption" id="mapCaption" aria-live="polite"></div>
+        <div class="map-scale" aria-hidden="true"><span>0</span><span class="bar"></span><span>0.5 km</span></div>
+
+        <div class="index-overlay" id="indexOverlay" aria-hidden="true">
+          <header><b>Inverted index</b><span id="indexCount">0 nodes</span></header>
+          <div id="indexRows"></div>
+        </div>
+      </section>
+
+      <aside class="side-panel" id="sidePanel" aria-label="Algorithm step analysis">
+        <div id="scenarioBanner"></div>
+        <div id="stepContent"></div>
+
+        <div class="card pad" style="padding:11px 12px">
+          <div class="mini-title" style="margin:0 0 7px">
+            <span>Performance proof</span>
+            <span class="count">10,000 offers</span>
+          </div>
+          <div class="row between" style="gap:8px">
+            <p class="tiny muted" style="margin:0;line-height:1.4">Headless benchmark with the real index &amp; search areas.</p>
+            <button id="benchmarkBtn" class="btn sm" type="button">Benchmark</button>
+          </div>
+          <div id="benchmarkResult" class="note" style="margin-top:8px">Measures index build + bbox/circle query time in this browser.</div>
+        </div>
+
+        <details class="scenario-lib" id="scenarioLib">
+          <summary>Scenario library · 10 teaching cases</summary>
+          <div class="scenario-grid" id="scenarioGrid"></div>
+        </details>
+
+        <p class="tiny muted" style="margin:2px 2px 0;line-height:1.5">
+          Prototype with a synthetic city and simulated users. Algorithm based on Schreieck et al. (2016).
+          <button id="selftestBtn" class="btn ghost sm" type="button" style="padding:2px 6px;min-height:22px;font-size:10px">Run engine self-test</button>
+        </p>
+      </aside>
+    </main>
+
+    <footer class="demo-bottom" aria-label="Playback controls">
+      <div class="play-controls">
+        <button id="restartBtn" class="icon-btn step-btn" type="button" aria-label="Restart demo" title="Restart (R)">
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><path d="M4 12a8 8 0 1 0 2.3-5.6"/><path d="M4 4v5h5"/></svg>
+        </button>
+        <button id="prevBtn" class="icon-btn step-btn" type="button" aria-label="Previous stage" title="Previous stage (←)">
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><path d="M15 6l-6 6 6 6"/><path d="M6 6v12"/></svg>
+        </button>
+        <button id="playBtn" class="big-play" type="button" aria-label="Play demo" title="Play / pause (Space)"></button>
+        <button id="nextBtn" class="icon-btn step-btn" type="button" aria-label="Next stage" title="Next stage (→)">
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><path d="M9 6l6 6-6 6"/><path d="M18 6v12"/></svg>
+        </button>
+      </div>
+
+      <div class="timeline-wrap">
+        <div class="timeline-labels" id="timelineLabels"></div>
+        <div class="timeline-track" id="timelineTrack" role="slider" tabindex="0" aria-label="Stage timeline" aria-valuemin="0" aria-valuemax="11" aria-valuenow="0">
+          <div class="fill" id="timelineFill"></div>
+          <div class="ticks" id="timelineTicks"></div>
+        </div>
+      </div>
+
+      <div class="play-meta">
+        <div class="controls-row">
+          <span id="stageCount" class="badge gray mono" style="font-size:10px">1 / 12</span>
+          <select id="speedSelect" class="select speed-select" aria-label="Playback speed">
+            <option value="0.5">0.5×</option>
+            <option value="1" selected>1×</option>
+            <option value="2">2×</option>
+            <option value="4">4×</option>
+          </select>
+          <label class="auto-toggle" for="autoToggle">
+            <input id="autoToggle" type="checkbox" checked>
+            Auto-play
+          </label>
+        </div>
+        <div class="stage-group-dots" id="groupDots" aria-hidden="true"></div>
+      </div>
+    </footer>
+  </div>
+
+  <div class="toast-host" id="toastHost" aria-live="polite"></div>
+  <div class="sr-only" id="liveAnnounce" aria-live="polite"></div>
+
+  <script src="js/city.js"></script>
+  <script src="js/engine.js"></script>
+  <script src="js/scenarios.js"></script>
+  <script src="js/demo-render.js"></script>
+  <script src="js/demo.js"></script>
+</body>
+</html>
