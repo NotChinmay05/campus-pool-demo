@@ -1,0 +1,31 @@
+{
+  "name": "@campus-pool/api",
+  "version": "0.0.0",
+  "private": true,
+  "type": "module",
+  "scripts": {
+    "dev": "tsx watch src/server.ts",
+    "start": "tsx src/server.ts",
+    "typecheck": "tsc --noEmit",
+    "test": "vitest run",
+    "db:migrate": "node scripts/prisma-with-env.mjs migrate deploy",
+    "db:seed": "tsx prisma/seed.ts",
+    "prisma:generate": "node scripts/prisma-with-env.mjs generate"
+  },
+  "dependencies": {
+    "@campus-pool/shared": "0.0.0",
+    "@fastify/cors": "11.4.3",
+    "@fastify/static": "11.0.0",
+    "@prisma/client": "6.19.3",
+    "dotenv": "17.2.4",
+    "fastify": "5.12.8",
+    "zod": "4.6.7"
+  },
+  "devDependencies": {
+    "@types/node": "26.6.11",
+    "prisma": "6.19.3",
+    "tsx": "4.23.15",
+    "typescript": "5.9.3",
+    "vitest": "4.1.12"
+  }
+}

@@ -75,17 +75,17 @@ Record every decision the owner approved, with the date. Agents must not deviate
 - [x] Root ESLint + Prettier config; root scripts `lint`, `typecheck`, `test`, `db:up`, `routing:prepare`, `db:migrate`, `db:seed`, `dev:api`, `dev:admin`, `dev:mobile`
 - [x] `docker-compose.yml` with PostGIS 16 and OSRM (optional foot instance); no other services
 - [x] `.env.example` (placeholders only), `.gitignore` covering `.env`, `uploads/`, routing data; `npm run gen:secrets`
-- [ ] Environment validation: server refuses to start without required variables
+- [x] Environment validation: server refuses to start without required variables
 - [x] `scripts/prepare-routing` and README steps for downloading and preparing the OSM extract of the college's city
-- [ ] Fastify app (TypeScript, ESM) with pino logging and request ids; `GET /health` reporting API, database and routing-engine status
-- [ ] Prisma set up; first migration enables PostGIS
-- [ ] `packages/shared`: haversine, local projection, cell key, bounding-box → cell range (with unit tests)
+- [x] Fastify app (TypeScript, ESM) with pino logging and request ids; `GET /health` reporting API, database and routing-engine status
+- [x] Prisma set up; first migration enables PostGIS
+- [x] `packages/shared`: haversine, local projection, cell key, bounding-box → cell range (with unit tests)
 - [ ] Expo app (latest stable SDK, TypeScript, Expo Router) with `theme.ts`
 - [ ] Map screen: `react-native-maps` + OSM `UrlTile` + "© OpenStreetMap contributors"; Android `mapType="none"` and iOS `shouldReplaceMapContent` confirmed working in Expo Go
 - [ ] Foreground location permission flow and live location dot (`expo-location`)
 - [ ] API client using `EXPO_PUBLIC_API_URL`; status chip showing the real `/health` result
 - [ ] Admin console shell built with Vite and served at `/admin`
-- [ ] Tests: health endpoint, env validation, geo helpers
+- [x] Tests: health endpoint, env validation, geo helpers
 - [x] README: setup from scratch, running on real phones, troubleshooting
 
 **Owner verification steps (real phone, Expo Go, same Wi-Fi):**
