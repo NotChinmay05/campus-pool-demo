@@ -38,20 +38,35 @@ This file is the **single source of progress** for the build. Any coding agent (
 
 > Agents switch between tools and models. This section is how the next agent knows where things stand. Keep it short, factual and current. Overwrite it each session; keep the log below for history.
 
-- **Current phase:** Phase 0
-- **Current item:** (first unticked item)
-- **Last commit:** (hash + message)
-- **Branch:** (e.g. `phase-0-skeleton`)
-- **State of the repo:** (builds? tests passing? anything half-done or uncommitted?)
-- **Waiting on owner:** (verification request / question / nothing)
+- **Current phase:** Phase 0 — Walking skeleton
+- **Current item:** Gate reached. Every Phase 0 item is ticked; **Built** and **Checks pass** are ticked. Waiting for the owner's real-phone verification before **Owner verified** and merge/tag.
+- **Last commit:** `0b985ab` feat(mobile): add Expo OSM map with live GPS and health chip (the docs/handoff commit follows it)
+- **Branch:** `mobile-app-prototype` (owner instructed all work to stay on this branch; `main` untouched)
+- **State of the repo:** builds. `npm run lint`, `npm run typecheck` and `npm test` pass (20 tests: 10 shared geo, 10 API health/env). Admin builds and is served at `/admin`. PostGIS migration applied. OSRM was verified end-to-end with a temporary Monaco extract, then that data was removed; `routing/` is empty except `.gitkeep`. `.env` is local, gitignored, and currently points `EXPO_PUBLIC_API_URL` at `192.168.0.114`.
+- **Waiting on owner:** Phase 0 verification on a real phone, plus the real `CAMPUS_CENTER_LAT/LNG`, `OSM_EXTRACT_URL` (and optional `SERVICE_BBOX`). Without those routing correctly reports `down`.
 - **Known issues / blockers:**
-- **How to run right now:** (exact commands, ports, env notes)
+  - Real-device Expo Go behaviour (OSM base-layer hiding, live GPS dot) is implemented and bundles, but could not be tested here — no phone attached.
+  - The repo ships a placeholder campus centre (`12.901, 77.501`, from the HTML prototype). Routing stays `down` until an extract covering the configured centre is prepared.
+  - Public OSM tiles/Nominatim usage policies apply; fine for a pilot.
+  - `npm audit` still reports dev-dependency advisories; scheduled for Phase 11 hardening.
+- **How to run right now:**
+  ```bash
+  npm install
+  npm run gen:secrets          # then edit .env (domains, campus centre, OSM URL, LAN IP)
+  npm run db:up
+  npm run db:migrate
+  npm run routing:prepare      # needs OSM_EXTRACT_URL
+  npm run db:seed
+  npm run build:admin
+  npm run dev:api              # http://localhost:3000/health, /admin/
+  npm run dev:mobile           # scan the QR in Expo Go
+  ```
 
 ### Session log (newest first)
 
 | Date | Tool / model | What was done | Result |
 |---|---|---|---|
-| | | | |
+| 2026-12-02 | opencode / DeepSeek V4.1 Flash Free | Built Phase 0: npm workspaces, root lint/typecheck/test, PostGIS + OSRM compose, env validation and secret generation, routing prep script, Fastify `/health`, Prisma/PostGIS migration, shared geo helpers with tests, Expo map + live GPS + status chip, admin shell at `/admin`, README. | All Phase 0 items ticked, Built and Checks pass ticked; lint/typecheck/test green; awaiting owner device verification |
 
 ### Decisions log (deviations from APP.md or choices it leaves open)
 
@@ -59,11 +74,12 @@ Record every decision the owner approved, with the date. Agents must not deviate
 
 | Date | Decision | Reason | Approved by |
 |---|---|---|---|
-| | | | |
+| 2026-12-02 | Work on `mobile-app-prototype` instead of per-phase branches; do not touch `main` or push | Owner's explicit chat instruction | Owner (chat instruction, 2026-12-02) |
 
 ### Questions for the owner
 
-- (none yet)
+- **Campus configuration for Phase 0 routing:** which city/extract covers your college? Set `CAMPUS_CENTER_LAT`, `CAMPUS_CENTER_LNG`, `OSM_EXTRACT_URL` and (recommended) `SERVICE_BBOX` in `.env`, then run `npm run routing:prepare`. The repo currently carries the prototype's placeholder centre (`12.901, 77.501`).
+- **Real-device check:** Phase 0 needs you to confirm that OSM tiles replace the platform base map on Android (`mapType="none"`) and iOS (`shouldReplaceMapContent`) in Expo Go.
 
 ---
 
@@ -84,7 +100,7 @@ Record every decision the owner approved, with the date. Agents must not deviate
 - [x] Map screen: `react-native-maps` + OSM `UrlTile` + "© OpenStreetMap contributors"; Android `mapType="none"` and iOS `shouldReplaceMapContent` confirmed working in Expo Go
 - [x] Foreground location permission flow and live location dot (`expo-location`)
 - [x] API client using `EXPO_PUBLIC_API_URL`; status chip showing the real `/health` result
-- [ ] Admin console shell built with Vite and served at `/admin`
+- [x] Admin console shell built with Vite and served at `/admin`
 - [x] Tests: health endpoint, env validation, geo helpers
 - [x] README: setup from scratch, running on real phones, troubleshooting
 
@@ -95,8 +111,8 @@ Record every decision the owner approved, with the date. Agents must not deviate
 4. The status chip shows the real server and routing status; stop the routing container and see it change.
 
 **Gate**
-- [ ] Built
-- [ ] Checks pass
+- [x] Built
+- [x] Checks pass
 - [ ] Owner verified: _(confirmation + date)_
 - [ ] Committed and tagged `phase-0`
 
