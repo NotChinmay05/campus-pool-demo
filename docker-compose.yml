@@ -1,0 +1,45 @@
+name: campus-pool
+
+services:
+  db:
+    image: postgis/postgis:16-3.4
+    container_name: campus-pool-db
+    restart: unless-stopped
+    environment:
+      POSTGRES_USER: campus
+      POSTGRES_PASSWORD: campus
+      POSTGRES_DB: campuspool
+    ports:
+      - '5432:5432'
+    volumes:
+      - campus_pgdata:/var/lib/postgresql/data
+    healthcheck:
+      test: ['CMD-SHELL', 'pg_isready -U campus -d campuspool']
+      interval: 5s
+      timeout: 5s
+      retries: 20
+
+  osrm-car:
+    image: ghcr.io/project-osrm/osrm-backend:latest
+    container_name: campus-pool-osrm-car
+    restart: unless-stopped
+    command: osrm-routed --algorithm mld --max-table-size 10000 /data/bengaluru-latest.osrm
+    ports:
+      - '5000:5000'
+    volumes:
+      - ./infra/osrm/car:/data
+    profiles: ['osrm']
+
+  osrm-foot:
+    image: ghcr.io/project-osrm/osrm-backend:latest
+    container_name: campus-pool-osrm-foot
+    restart: unless-stopped
+    command: osrm-routed --algorithm mld --max-table-size 10000 /data/bengaluru-latest.osrm
+    ports:
+      - '5001:5000'
+    volumes:
+      - ./infra/osrm/foot:/data
+    profiles: ['osrm']
+
+volumes:
+  campus_pgdata:

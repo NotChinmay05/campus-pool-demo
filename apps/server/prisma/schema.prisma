@@ -1,0 +1,468 @@
+generator client {
+  provider = "prisma-client-js"
+}
+
+datasource db {
+  provider = "postgresql"
+  url      = env("DATABASE_URL")
+}
+
+model User {
+  id                String   @id @default(cuid())
+  collegeEmail      String   @unique
+  phone             String   @unique
+  displayName       String   @default("Student")
+  rollNo            String?
+  department        String?
+  year              Int?
+  gender            String?
+  avatarUrl         String?
+  status            String   @default("EMAIL_VERIFIED")
+  verificationTier  String   @default("NONE")
+  emailVerified     Boolean  @default(false)
+  phoneVerified     Boolean  @default(false)
+  emergencyContacts Json     @default("[]")
+  consents          Json     @default("{}")
+  blockedUserIds    String[] @default([])
+  createdAt         DateTime @default(now())
+  lastActive        DateTime @default(now())
+  deletedAt         DateTime?
+
+  refreshTokens        RefreshToken[]
+  identityVerifications IdentityVerification[]
+  vehicles             Vehicle[]
+  riderProfile         RiderProfile?
+  offers               RideOffer[]
+  requests             RideRequest[]
+  ridesAsPassenger     Ride[]             @relation("PassengerRides")
+  ridesAsRider         Ride[]             @relation("RiderRides")
+  wallet               WalletAccount?
+  ratingsGiven         Rating[]           @relation("RatingsGiven")
+  ratingsReceived      Rating[]           @relation("RatingsReceived")
+  incidentsReported    Incident[]
+  tripLocations        TripLocation[]
+
+  @@index([status])
+  @@index([rollNo])
+}
+
+model RefreshToken {
+  id         String    @id @default(cuid())
+  userId     String
+  tokenHash  String    @unique
+  deviceInfo Json      @default("{}")
+  expiresAt  DateTime
+  revokedAt  DateTime?
+  createdAt  DateTime  @default(now())
+  user       User      @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@index([userId])
+}
+
+model OtpChallenge {
+  id        String    @id @default(cuid())
+  channel   String
+  target    String
+  codeHash  String
+  purpose   String
+  meta      Json      @default("{}")
+  expiresAt DateTime
+  consumedAt DateTime?
+  createdAt DateTime  @default(now())
+
+  @@index([target, purpose])
+  @@index([expiresAt])
+}
+
+model CollegeRegistry {
+  id         String   @id @default(cuid())
+  rollNo     String   @unique
+  name       String
+  department String?
+  programme  String?
+  validTill  DateTime?
+  email      String?
+  createdAt  DateTime @default(now())
+}
+
+model IdentityVerification {
+  id             String   @id @default(cuid())
+  userId         String
+  type           String   @default("PASSENGER_ID")
+  idFrontRef     String?
+  idBackRef      String?
+  selfieRef      String?
+  extracted      Json     @default("{}")
+  registryMatch  Boolean?
+  faceMatchScore Float?
+  livenessResult String?
+  decision       String   @default("PENDING")
+  reasonCodes    String[] @default([])
+  reviewerId     String?
+  notes          String?
+  createdAt      DateTime @default(now())
+  decidedAt      DateTime?
+  user           User     @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@index([decision, createdAt])
+  @@index([userId])
+}
+
+model Vehicle {
+  id                  String   @id @default(cuid())
+  ownerUserId         String
+  type                String
+  makeModel           String
+  colour              String
+  plate               String   @unique
+  rcRef               String?
+  insuranceRef        String?
+  insuranceValidTill  DateTime?
+  pollutionValidTill  DateTime?
+  photos              String[] @default([])
+  ownerDeclarationRef String?
+  status              String   @default("PENDING_REVIEW")
+  createdAt           DateTime @default(now())
+  updatedAt           DateTime @updatedAt
+  owner               User     @relation(fields: [ownerUserId], references: [id], onDelete: Cascade)
+  offers              RideOffer[]
+
+  @@index([ownerUserId])
+}
+
+model RiderProfile {
+  userId            String   @id
+  licenceNumberHash String?
+  licenceClasses    String[] @default([])
+  licenceValidTill  DateTime?
+  licenceFrontRef   String?
+  licenceBackRef    String?
+  riderStatus       String   @default("PENDING_REVIEW")
+  reliabilityScore  Float    @default(0.8)
+  ratingAvg         Float    @default(5)
+  ratingCount       Int      @default(0)
+  acceptanceRate    Float    @default(1)
+  createdAt         DateTime @default(now())
+  updatedAt         DateTime @updatedAt
+  user              User     @relation(fields: [userId], references: [id], onDelete: Cascade)
+}
+
+model RideOffer {
+  id            String   @id @default(cuid())
+  riderId       String
+  vehicleId     String
+  startLat      Float
+  startLng      Float
+  startPoint    Unsupported("geography(Point, 4326)")?
+  startLabel    String?
+  destLat       Float
+  destLng       Float
+  destPoint     Unsupported("geography(Point, 4326)")?
+  destLabel     String?
+  departTime    DateTime
+  freeSeats     Int
+  totalSeats    Int
+  maxDetourM    Int      @default(1500)
+  preferences   Json     @default("{}")
+  state         String   @default("INACTIVE")
+  accepting     Boolean  @default(false)
+  routeDistanceM Int     @default(0)
+  routeDurationS Int     @default(0)
+  routePolyline String   @default("")
+  progressOrder Int      @default(0)
+  createdAt     DateTime @default(now())
+  updatedAt     DateTime @updatedAt
+  activatedAt   DateTime?
+
+  rider          User          @relation(fields: [riderId], references: [id], onDelete: Cascade)
+  vehicle        Vehicle       @relation(fields: [vehicleId], references: [id])
+  routeNodes     RouteNode[]
+  proposals      MatchProposal[]
+  rides          Ride[]
+
+  @@index([state])
+  @@index([riderId, state])
+  @@index([departTime])
+}
+
+model RouteNode {
+  offerId    String
+  order      Int
+  nodeId     String
+  lat        Float
+  lng        Float
+  cumDistM   Float
+  cumTimeS   Float
+  offer      RideOffer @relation(fields: [offerId], references: [id], onDelete: Cascade)
+
+  @@id([offerId, order])
+  @@index([nodeId])
+}
+
+model RideRequest {
+  id             String   @id @default(cuid())
+  passengerId    String
+  pickupLat      Float
+  pickupLng      Float
+  pickupPoint    Unsupported("geography(Point, 4326)")?
+  pickupLabel    String?
+  dropLat        Float
+  dropLng        Float
+  dropPoint      Unsupported("geography(Point, 4326)")?
+  dropLabel      String?
+  requestedTime  DateTime
+  seats          Int      @default(1)
+  preferences    Json     @default("{}")
+  state          String   @default("SEARCHING")
+  validUntil     DateTime?
+  wideningLevel  Int      @default(0)
+  paymentMethod  String   @default("wallet")
+  distanceM      Int?
+  durationS      Int?
+  fareMin        Int?
+  fareMax        Int?
+  createdAt      DateTime @default(now())
+  updatedAt      DateTime @updatedAt
+
+  passenger   User            @relation(fields: [passengerId], references: [id], onDelete: Cascade)
+  proposals   MatchProposal[]
+  ride        Ride?
+
+  @@index([state, validUntil])
+  @@index([passengerId, createdAt])
+}
+
+model MatchProposal {
+  id             String   @id @default(cuid())
+  requestId      String
+  offerId        String
+  xaNodeId       String
+  xaOrder        Int
+  xbNodeId       String
+  xbOrder        Int
+  xaLat          Float
+  xaLng          Float
+  xbLat          Float
+  xbLng          Float
+  walkPickupM    Float
+  walkDropM      Float
+  scoreM         Float
+  detourM        Float
+  detourS        Float
+  pickupEtaS     Int
+  sharedDistanceM Float
+  fareEstimate   Int
+  seats          Int      @default(1)
+  reasons        Json     @default("{}")
+  state          String   @default("OFFERED")
+  decisionDeadline DateTime?
+  cascadeRound   Int      @default(0)
+  createdAt      DateTime @default(now())
+  updatedAt      DateTime @updatedAt
+
+  request RideRequest @relation(fields: [requestId], references: [id], onDelete: Cascade)
+  offer   RideOffer   @relation(fields: [offerId], references: [id], onDelete: Cascade)
+  ride    Ride?
+
+  @@unique([requestId, offerId])
+  @@index([offerId, state])
+  @@index([requestId, state])
+  @@index([state, decisionDeadline])
+}
+
+model Ride {
+  id             String   @id @default(cuid())
+  requestId      String   @unique
+  offerId        String
+  proposalId     String?  @unique
+  passengerId    String
+  riderId        String
+  state          String   @default("PICKUP_PENDING")
+  otpHash        String
+  // DEMO-STUB: the 4-digit pickup code is also stored so the passenger can
+  // re-open the ride screen and see it. Production would encrypt at rest or
+  // deliver it once through a secure channel.
+  otpCode        String?
+  pickupLat      Float
+  pickupLng      Float
+  dropLat        Float
+  dropLng        Float
+  distanceM      Int?
+  fareLocked     Int
+  fareFinal      Int?
+  currency       String   @default("INR")
+  cancelReason   String?
+  shareToken     String?  @unique
+  shareExpiresAt DateTime?
+  createdAt      DateTime @default(now())
+  arrivedAt      DateTime?
+  startedAt      DateTime?
+  completedAt    DateTime?
+  cancelledAt    DateTime?
+
+  request      RideRequest   @relation(fields: [requestId], references: [id])
+  offer        RideOffer     @relation(fields: [offerId], references: [id])
+  proposal     MatchProposal? @relation(fields: [proposalId], references: [id])
+  passenger    User          @relation("PassengerRides", fields: [passengerId], references: [id])
+  rider        User          @relation("RiderRides", fields: [riderId], references: [id])
+  locations    TripLocation[]
+  ratings      Rating[]
+  incidents    Incident[]
+  messages     RideMessage[]
+
+  @@index([state])
+  @@index([passengerId, createdAt])
+  @@index([riderId, createdAt])
+}
+
+model TripLocation {
+  id         String   @id @default(cuid())
+  rideId     String
+  actorId    String?
+  actor      String   @default("rider")
+  lat        Float
+  lng        Float
+  point      Unsupported("geography(Point, 4326)")?
+  accuracy   Float?
+  speed      Float?
+  heading    Float?
+  matchedNode String?
+  ts         DateTime @default(now())
+  createdAt  DateTime @default(now())
+
+  ride  Ride  @relation(fields: [rideId], references: [id], onDelete: Cascade)
+  user  User? @relation(fields: [actorId], references: [id])
+
+  @@index([rideId, ts])
+}
+
+model WalletAccount {
+  id        String   @id @default(cuid())
+  userId    String?  @unique
+  kind      String   @default("USER")
+  name      String
+  createdAt DateTime @default(now())
+
+  user    User?         @relation(fields: [userId], references: [id], onDelete: Cascade)
+  entries LedgerEntry[]
+
+  @@index([kind])
+}
+
+model LedgerEntry {
+  id             String   @id @default(cuid())
+  walletId       String
+  rideId         String?
+  type           String
+  direction      String
+  amount         Int
+  currency       String   @default("INR")
+  status         String   @default("POSTED")
+  description    String?
+  idempotencyKey String   @unique
+  createdAt      DateTime @default(now())
+
+  wallet WalletAccount @relation(fields: [walletId], references: [id], onDelete: Cascade)
+
+  @@index([walletId, createdAt])
+  @@index([rideId])
+  @@index([status])
+}
+
+model RideMessage {
+  id         String   @id @default(cuid())
+  rideId     String
+  senderId   String
+  body       String
+  createdAt  DateTime @default(now())
+
+  ride Ride @relation(fields: [rideId], references: [id], onDelete: Cascade)
+
+  @@index([rideId, createdAt])
+}
+
+model Rating {
+  id         String   @id @default(cuid())
+  rideId     String
+  fromUserId String
+  toUserId   String
+  stars      Int
+  tags       String[] @default([])
+  comment    String?
+  createdAt  DateTime @default(now())
+
+  ride Ride @relation(fields: [rideId], references: [id], onDelete: Cascade)
+  from User @relation("RatingsGiven", fields: [fromUserId], references: [id], onDelete: Cascade)
+  to   User @relation("RatingsReceived", fields: [toUserId], references: [id], onDelete: Cascade)
+
+  @@unique([rideId, fromUserId])
+  @@index([toUserId])
+}
+
+model Incident {
+  id         String   @id @default(cuid())
+  rideId     String?
+  type       String
+  severity   String   @default("HIGH")
+  reportedBy String?
+  state      String   @default("OPEN")
+  assigneeId String?
+  lat        Float?
+  lng        Float?
+  notes      String?
+  classification String?
+  createdAt  DateTime @default(now())
+  updatedAt  DateTime @updatedAt
+
+  ride     Ride? @relation(fields: [rideId], references: [id])
+  reporter User? @relation(fields: [reportedBy], references: [id])
+
+  @@index([state, createdAt])
+  @@index([type])
+}
+
+model AdminUser {
+  id           String   @id @default(cuid())
+  email        String   @unique
+  name         String
+  passwordHash String
+  role         String
+  mfaEnabled   Boolean  @default(false)
+  createdAt    DateTime @default(now())
+}
+
+model AuditLog {
+  id         String   @id @default(cuid())
+  adminId    String
+  action     String
+  targetType String
+  targetId   String
+  before     Json?
+  after      Json?
+  reason     String?
+  createdAt  DateTime @default(now())
+
+  @@index([adminId, createdAt])
+  @@index([targetType, targetId])
+}
+
+model Config {
+  key       String   @id
+  value     Json
+  version   Int      @default(1)
+  changedBy String?
+  updatedAt DateTime @updatedAt
+}
+
+model PickupPoint {
+  id        String   @id @default(cuid())
+  name      String
+  lat       Float
+  lng       Float
+  location  Unsupported("geography(Point, 4326)")?
+  kind      String   @default("campus")
+  active    Boolean  @default(true)
+  createdAt DateTime @default(now())
+
+  @@index([active])
+}
