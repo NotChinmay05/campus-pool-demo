@@ -1,393 +1,573 @@
-# PROMPT: Build the "Campus Pool" Interactive Prototype (Plain HTML + CSS + JS)
+# Campus Pool: Product and Technical Specification
 
-You are a senior front-end engineer and UX designer. Build a complete, polished, **zero-dependency** prototype of **Campus Pool**, a campus ride-pooling platform. Use only **plain HTML, CSS and vanilla JavaScript** (ES6+). No frameworks, no build tools, no npm, no external CDN libraries, no external images. The prototype must run by double-clicking `index.html` (open via `file://`) in a modern browser, fully offline.
+**Campus Pool** is a working, reliable, real-world ride-pooling system for one engineering college: a mobile app for passengers and riders, a backend that runs the matching engine, and a small admin web console. It runs on a laptop and is used from **real phones with real GPS on real road maps**. The goal is *correct and dependable*, not enterprise scale.
 
-Read this entire document before writing code. Section 9 lists the build order and Section 10 the acceptance checklist.
-
----
-
-## 1. Product Concept
-
-**Campus Pool** is a localized, peer-to-peer ride-pooling platform for an engineering college community of 6,000+ students. It connects:
-
-- **Passengers**: students who currently overpay for autos and bike taxis (Uber, Ola, Rapido).
-- **Riders (drivers)**: students already driving two-wheelers or four-wheelers who want to offset fuel costs by sharing their seats.
-
-**Core mechanics**
-
-- Supports **instant rides** (leave now) and **pre-scheduled rides** (leave at a chosen time).
-- A passenger enters a pickup point and a drop point; a rider enters a start point and an end point. No fixed meeting points: the algorithm matches arbitrary routes.
-- The system finds drivers already heading the same way, with **minimal detour**, and runs a **mutual accept/reject** workflow.
-- **Cost-sharing fare** (not profit-driven pricing) and **trust and safety features** suited to a closed campus.
-
-**Matching algorithm foundation**: "A Matching Algorithm for Dynamic Ridesharing" (Schreieck et al., 2016). Summary of what must be implemented faithfully:
-
-1. A ride offer is `X = (X_S, X_D, X_T, X_F)`: start, destination, departure time, free seats.
-2. The shortest path `SP(X_S, X_D) = (X_1 ... X_n)` is split into geographic nodes. A **record-level inverted index** maps every node to the ride offers passing through it, along with each offer's **node order** (sequence number).
-3. A passenger request is `R = (R_S, R_D, R_T)`.
-4. Define **search areas** `C_S` (around pickup) and `C_D` (around drop), made of nodes within a radius. For performance the paper replaces the circle with a **bounding box** (min/max latitude and longitude).
-5. **Intersect** search-area nodes with the index: `S_S = C_S ∩ SP(X_S, X_D)` and `S_D = C_D ∩ SP(X_S, X_D)`.
-6. From `S_S` and `S_D`, pick the nodes closest to the passenger's actual points: `X_a` (pickup) and `X_b` (drop).
-7. **Direction check**: `Sequence(X_a) < Sequence(X_b)`.
-8. **Matching conditions**: driver's max detour, free seats ≥ 1, departure-time window (default ±15 min, adjusted for travel time to pickup).
-9. **Multi-offer ranking**: `score = (Distance(R_S, X_a) + Distance(R_D, X_b)) / 2`, lowest score wins and is shown to the passenger first.
+The matching logic is based on **Schreieck et al. (2016), "A Matching Algorithm for Dynamic Ridesharing"**: ride offers are broken into route nodes, stored in an inverted index, and requests are matched by node intersection, closest-node selection, direction check, matching conditions, and ranking. Section 7 specifies the implementation.
 
 ---
 
-## 2. Technical Constraints
+## 1. Product Summary
 
-- Files: plain `.html`, `.css`, `.js` only. Use ES modules **only if** they work from `file://`; otherwise use classic `<script>` tags in a defined order and a single global namespace (`window.CP = {}`). **Prefer classic scripts** to avoid CORS issues on `file://`.
-- Rendering of maps: use **HTML5 Canvas** or **inline SVG** (pick one and use it for both map views). Recommended: Canvas for the algorithm demo (many animated primitives), SVG or Canvas for the app map.
-- Responsive: the app interface (Part 1) is **mobile-first** (design at 390 px width, scale up gracefully). The algorithm demo (Part 2) is **desktop-first** (min 1100 px wide), degrading gracefully to a stacked layout.
-- Accessibility: keyboard focusable controls, visible focus states, ARIA labels on icon buttons, sufficient contrast, `prefers-reduced-motion` respected (reduce, not remove, animation).
-- No `localStorage` dependency for correctness; where persistence/sync is needed (Part 1) use `localStorage` + `BroadcastChannel` with a graceful in-memory fallback if unavailable.
-- Code quality: modular, commented, no dead code, consistent naming, no global leaks beyond `window.CP`.
+**Campus Pool** lets verified students of one college share rides on routes they already travel.
 
-### Suggested file structure
+- **One mobile app, two roles.** A user can switch between **Passenger** and **Rider**. The Rider role is available only after a vehicle is added and approved by an admin.
+- **Matching:** a rider turns on **Accepting rides** for a route (start, end, seats, maximum detour). A passenger requests a ride (pickup, drop). The engine finds compatible riders; the rider sees a ranked list of recommended requests and accepts or rejects; first acceptance wins.
+- **Ride execution:** live GPS tracking, pickup OTP, SOS, completion, rating, history.
+- **Cost sharing:** the trip's **fuel cost is split equally among everyone on board, including the rider**. No profit, no surge pricing. Money is **not** moved by the app (recorded fares only; users settle directly).
+- **Admin console (web):** verification queue for riders' vehicles, user control, live ride map, and support.
+
+### 1.0 Product principles
+- **Real data only.** Every match shown comes from the matching engine run over real offers and requests; every position on a map comes from real device GPS. There are no canned matches and no simulated tracking.
+- **Honest labelling.** Anything simulated or limited (phone OTP printed to the server console, no real money movement, no live-traffic data) is stated in the UI where relevant and in the README.
+- **Minimal seed data.** Seeds contain only campus places, a test admin account and demo user accounts (see Section 16).
+- **No heavy infrastructure.** The system is a single backend, one database and one routing engine, all free and runnable locally.
+
+### 1.1 In scope
+Instant rides (request is "now"); rider offers that depart now or within the next few hours; one to several passengers per car; real roads, real GPS, real-time updates; email-OTP login; college-email verification; vehicle verification; SOS; ratings; history and receipts; admin console.
+
+### 1.2 Out of scope (list in README as "future enhancements")
+Scanning/storing ID cards, licence verification, real payments, scheduled/recurring requests, push on Android Expo Go (see 13.7), public transport, live traffic, surge pricing, background location when not supported by Expo Go.
+
+---
+
+## 2. Repository Layout
+
+A single monorepo with npm (or pnpm) workspaces:
 
 ```
 campus-pool/
-├── index.html              # Landing hub: links to App and Algorithm Demo
-├── app.html                # Part 1: Rider/Passenger interface
-├── demo.html               # Part 2 + 3: Animated algorithm demo + scenario picker
-├── css/
-│   ├── base.css            # tokens, reset, typography, shared components
-│   ├── app.css
-│   └── demo.css
-└── js/
-    ├── city.js             # shared city graph, landmarks, geometry helpers
-    ├── engine.js           # matching algorithm (pure functions, no DOM)
-    ├── scenarios.js        # Part 3: the 10 sample data sets
-    ├── store.js            # Part 1 shared state (localStorage + BroadcastChannel)
-    ├── app.js              # Part 1 UI logic
-    ├── demo-render.js      # Part 2 canvas drawing
-    └── demo.js             # Part 2 step controller/timeline/UI
+├── apps/
+│   ├── api/                  # Fastify backend (TypeScript, ESM)
+│   │   ├── prisma/           # schema.prisma, migrations (incl. raw SQL for PostGIS), seed.ts
+│   │   ├── src/
+│   │   │   ├── server.ts, app.ts, env.ts
+│   │   │   ├── plugins/      # jwt, cors, rate-limit, multipart, static, socket
+│   │   │   ├── modules/      # auth, users, vehicles, places, routes, offers, requests,
+│   │   │   │                 # proposals, rides, tracking, sos, ratings, wallet, support, admin
+│   │   │   ├── matching/     # THE ENGINE (Section 7): pure core + store adapters
+│   │   │   ├── providers/    # routing, geocoding, mail (adapters behind interfaces)
+│   │   │   ├── jobs/         # cron/interval jobs (Section 12)
+│   │   │   └── realtime/     # Socket.IO setup, rooms, emit helpers
+│   │   └── test/             # unit + API tests (Vitest, Fastify inject)
+│   ├── admin/                # Small admin web console (static build served by the API)
+│   └── mobile/               # Expo app (Expo Router, TypeScript)
+├── packages/
+│   └── shared/               # Zod schemas, DTO types, constants, pure geo + fare helpers
+├── docker-compose.yml        # postgis + osrm (routing) only
+├── scripts/                  # routing data prep, secret generation
+├── .env.example
+├── .eslintrc / eslint.config.js, .prettierrc   # shared config at repo root
+└── README.md
 ```
 
-**Critical architecture rule**: `engine.js` is a **pure, DOM-free module** that both Part 1 (recommendations) and Part 2 (step-by-step animation) use. It must expose both a one-shot `match(request, offers, options)` and a **step-trace** output (see Section 6.3) so the animation shows exactly what the real algorithm computed. **Never fake the animation with hard-coded results.** Expected outcomes in Section 7 are for verification only; the engine computes the real result live.
+---
+
+## 3. Technology (as specified, plus the few additions needed)
+
+### 3.1 Backend
+| Concern | Choice |
+|---|---|
+| Runtime | Node.js LTS (20 or newer), TypeScript, ESM |
+| HTTP | Fastify with `@fastify/cors`, `@fastify/jwt`, `@fastify/multipart`, `@fastify/rate-limit`, `@fastify/static` |
+| Validation | Zod, schemas shared from `packages/shared`, via `fastify-type-provider-zod` |
+| Real-time | Socket.IO. Rooms: `user:{id}`, `offer:{id}`, `request:{id}`, `ride:{id}`, `admin:live` |
+| Database | PostgreSQL 16 + PostGIS (Docker image `postgis/postgis`) |
+| ORM | Prisma. Use `$queryRaw` for PostGIS queries and for the atomic seat claim. PostGIS columns are declared with `Unsupported("geometry(...)")` and created/indexed in raw-SQL migrations |
+| Jobs | `node-cron` or `setInterval` (request expiry, proposal timeouts, offer expiry, cleanup) |
+| Auth | JWT access token (15 min) + refresh token (stored **hashed**, rotated on every use). OTP by email |
+| Email | Nodemailer with an **Ethereal** test account; also **log the OTP to the console** (and print the Ethereal preview URL) |
+| Logging | pino (Fastify built-in) with request ids |
+| Tests | Vitest (matching, fare, state machines, geo helpers) + Fastify `inject` (or Supertest) for API tests |
+| Lint/format | ESLint + Prettier, shared config at repo root |
+
+### 3.2 Mobile
+| Concern | Choice |
+|---|---|
+| Framework | React Native + **Expo (latest stable SDK at build time)**, TypeScript. Must run in **Expo Go** |
+| Navigation | Expo Router (file-based) |
+| Maps | `react-native-maps` with **OpenStreetMap raster tiles via `UrlTile`** (no API key) |
+| Location | `expo-location` (foreground; keep awake with `expo-keep-awake` during active rides/offers) |
+| Server state | TanStack Query. Local state: Zustand (auth, active ride) |
+| Forms | `react-hook-form` + Zod resolvers |
+| Camera/images | `expo-camera`, `expo-image-picker` |
+| Secure storage | `expo-secure-store` (tokens) |
+| Push | `expo-notifications` with Expo Push service (see 13.7 for the Expo Go caveat) |
+| Styling | Plain `StyleSheet` + one small shared theme file. No UI kit |
+| Realtime client | `socket.io-client` |
+
+### 3.3 Additional components (free, local, needed for "real road maps")
+1. **OSRM routing engine** as a second Docker container in `docker-compose.yml`, loaded with a local OpenStreetMap extract for the college's city. It supplies real road routes, nearest-road snapping and travel times. Optionally a second OSRM instance with the foot profile for walking distances. Access it **only** through a `RoutingProvider` interface so a different engine (or the public OSRM demo server, for dev only) can be swapped in.
+2. **Nominatim (public OpenStreetMap instance)** for place-name search and reverse geocoding, behind a `GeocodingProvider` interface, with a server-side cache table, a 1 request/second queue, a valid User-Agent, and "© OpenStreetMap contributors" attribution. Campus places from the seed are searched first and need no external call.
+3. **Admin console frontend:** Vite + React + TypeScript with **Leaflet** (OSM tiles) for the live map; built to static files and served by `@fastify/static`.
+4. Small utility libraries (`bcryptjs`, `socket.io-client`, a date library, etc.). Every extra dependency is listed with its purpose in the README.
 
 ---
 
-## 3. Shared Foundation (used by every part)
+## 4. Local Environment
 
-### 3.1 Design language
+### 4.1 Containers
+`docker-compose.yml` runs exactly: `db` (PostGIS 16) and `osrm` (routing; plus optional `osrm-foot`). The API, admin build and Expo dev server run on the host.
 
-- Clean, modern, "campus-tech" look. Dark map canvas with light UI panels, or a light theme with dark map; choose one coherent palette and define CSS custom properties (`--color-*`, `--space-*`, `--radius-*`).
-- Semantic colors used consistently everywhere:
-  - **Active rider**: green `#22c55e`
-  - **Passenger**: bright white `#ffffff` with a glow/pulse
-  - **Accepted / best match**: gold or emerald highlight
-  - **Rejected**: red `#ef4444` with the reason shown
-  - **Search area**: translucent blue/cyan
-  - **Route nodes**: small dots, passenger nodes in cyan, rider nodes in the rider's own color
-- Fonts: system font stack only (no web fonts).
-- Branding: "Campus Pool" wordmark (text + a simple inline-SVG logo).
+### 4.2 Routing data (one-time)
+Provide `scripts/prepare-routing.*` plus README steps:
+1. Download an OSM extract that covers the campus and surrounding city (`OSM_EXTRACT_URL` in env; the region is a configuration parameter, never hard-coded).
+2. Optionally cut a smaller bounding box (`SERVICE_BBOX`) to keep it small and fast.
+3. Prepare with the OSRM tools (extract with the car profile, partition, customize, then serve with the MLD algorithm on port 5000; the foot profile on port 5001 if enabled).
 
-### 3.2 Fictional campus city (shared by all parts)
+Notes: OSRM coordinate order is **longitude,latitude**. Use `/route/v1/driving/...?overview=full&geometries=geojson&annotations=distance,duration`, `/nearest/v1/driving/...`, and optionally `/table/v1/driving/...`.
 
-Build a **synthetic city graph** rather than real map tiles (no network). Specs:
+### 4.3 Environment variables (`.env.example`, placeholders only)
+`DATABASE_URL`, `JWT_ACCESS_SECRET`, `JWT_REFRESH_SECRET`, `ADMIN_SEED_EMAIL`, `ADMIN_SEED_PASSWORD`, `ALLOWED_EMAIL_DOMAINS` (college domains), `OSRM_URL`, `OSRM_FOOT_URL` (optional), `NOMINATIM_URL`, `NOMINATIM_CONTACT_EMAIL`, `CAMPUS_CENTER_LAT/LNG`, `SERVICE_BBOX`, `EMERGENCY_NUMBER` (default `112`), `DEV_OTP_ECHO` (dev only: include OTP in API response), `CORS_ORIGINS`, `PUBLIC_BASE_URL`. Mobile: `EXPO_PUBLIC_API_URL` (laptop LAN address), `EXPO_PUBLIC_TILE_URL`.
+Provide `npm run gen:secrets` that writes a gitignored `.env` with random secrets. The server must **refuse to start** without required secrets.
 
-- A **road graph** on a ~14 × 9 intersection grid with some irregularities for realism: a few missing links, 2-3 diagonal connector roads, a ring road, and one or two "highways" (longer edges). Edge weights = Euclidean length × a road-type factor (1.0 local, 0.8 arterial). Each grid unit ≈ 250 m so distances display in km/m.
-- Use **Dijkstra** (binary-heap or simple array priority queue) for shortest paths, matching the paper's use of Dijkstra via GraphHopper.
-- **Landmarks** (named, clickable, used in dropdowns in the app and scenarios). Suggested (grid x,y): 
-  - Campus Main Gate `(6,4)`, Hostel Block A `(2,6)`, Hostel Block B `(3,7)`, Central Library `(7,3)`, Sports Complex `(5,1)`,
-  - Metro Station `(12,1)`, City Mall `(11,7)`, Tech Park `(13,5)`, Bus Stand `(1,1)`, City Hospital `(4,0)`, Lake Layout `(0,4)`, Railway Station `(9,8)`.
-- Roads are densified into **nodes** for the algorithm: **subdivide every edge into small segments (~50 m, i.e. 5 nodes per grid unit)**. Each node has `id`, `lat`/`lng` (use `x,y` and a fake lat/lng mapping so bounding-box logic mirrors the paper), and belongs to the road graph. Rider routes are lists of these fine nodes.
-- Use a fixed seeded layout (no randomness at load) so every run is identical.
+### 4.4 Running on real phones
+- Laptop and phones on the **same Wi-Fi**; `EXPO_PUBLIC_API_URL=http://<laptop-LAN-IP>:<port>`; open the project in **Expo Go**.
+- README must include a troubleshooting list: firewall, wrong IP, Android cleartext HTTP in Expo Go, location permission, GPS accuracy indoors.
+- Root scripts: `db:up`, `routing:prepare`, `db:migrate`, `db:seed`, `dev:api`, `dev:admin`, `dev:mobile`, `test`, `lint`, `typecheck`.
 
-### 3.3 Fare model (cost sharing)
+---
 
-Implement and display consistently in the app and demo:
+## 5. Data Model (PostgreSQL + PostGIS via Prisma)
+
+Use UUID primary keys, `created_at/updated_at`, and snake_case table names. Geometry columns use SRID 4326 with GiST indexes. Core tables:
+
+| Table | Key fields |
+|---|---|
+| `users` | id, email (unique), email_verified_at, phone, phone_verified_at, name, gender (optional, self-declared), department, rating_avg, rating_count, reliability stats, role flags, status (`ACTIVE`, `SUSPENDED`, `BANNED`), `needs_reverify` |
+| `otp_challenges` | id, channel (`EMAIL`/`PHONE`), target, code_hash, expires_at, attempts, consumed_at |
+| `sessions` | id, user_id, refresh_hash, device_info, expires_at, revoked_at, rotated_from |
+| `push_tokens` | user_id, token, platform |
+| `vehicles` | id, owner_id, type (`BIKE`/`CAR`), plate (normalized, unique), make_model, colour, seats (bike = 1, car = 1-4), photo_path (optional), status (`PENDING`/`APPROVED`/`REJECTED`), reviewer_id, review_note |
+| `places` | id, name, category, geom, source (`SEED`/`GEOCODE_CACHE`), query_key (cache), created_at |
+| `saved_places` | user_id, label, lat, lng |
+| `ride_offers` | id, rider_id, vehicle_id, start_geom, dest_geom, depart_at, free_seats, max_detour_m, prefs (json: passenger-gender filter, etc.), state (`INACTIVE`, `ACTIVE`, `COMPLETED`, `CANCELLED`), route_geom (LineString), route_distance_m, route_duration_s, progress_seq, last_position, last_position_at |
+| **`route_nodes`** | **the inverted index**: `cell_key`, offer_id, seq, lat, lng, geom, cum_dist_m, cum_time_s. Index on `(cell_key)`, on `(offer_id, seq)`, GiST on geom |
+| `ride_requests` | id, passenger_id, pickup_geom, pickup_label, drop_geom, drop_label, pickup_snapped, drop_snapped, seats, prefs (json), state (`SEARCHING`, `ACCEPTED`, `EXPIRED`, `CANCELLED`), valid_until, widen_level, created_at |
+| `proposals` | id, request_id, offer_id, plan (`WALK`/`DRIVE`), pickup_node_seq (X_a), drop_node_seq (X_b), pickup_point, drop_point, walk_pickup_m, walk_drop_m, score_m, detour_m, rider_eta_s, fare_estimate, reasons (json), state (`PENDING`, `ACCEPTED`, `REJECTED`, `EXPIRED`, `WITHDRAWN`), decision_deadline |
+| `rides` | id, request_id, offer_id, passenger_id, rider_id, state (`ACCEPTED`, `ARRIVED`, `IN_PROGRESS`, `COMPLETED`, `CANCELLED`), otp, otp_attempts, pickup_point, drop_point, fare_final, cancelled_by, timestamps |
+| `ride_stops` | offer_id, ride_id, type (`PICKUP`/`DROP`), point, route_seq, done_at |
+| `location_points` | ride_id or offer_id, user_id, lat, lng, accuracy, speed, heading, recorded_at |
+| `ratings` | ride_id, from_user, to_user, stars, tags, comment |
+| `incidents` | id, ride_id, user_id, type (`SOS`), lat, lng, state (`OPEN`, `ACKNOWLEDGED`, `RESOLVED`), notes |
+| `tickets`, `ticket_messages` | support threads (user_id, ride_id optional, category, state) |
+| `audit_log` | admin_id, action, target_type, target_id, before, after, reason, at |
+| `config` | key, value (json). Matching and fare parameters (Section 7.10, 9) |
+
+One active offer per rider and one active request/ride per passenger (enforce with partial unique indexes).
+
+---
+
+## 6. Authentication and Verification
+
+### 6.1 Login flow (mobile)
+1. **Email:** user enters email → backend checks domain against `ALLOWED_EMAIL_DOMAINS` → creates an OTP challenge → sends mail via Nodemailer/Ethereal, **logs the OTP to the console**, and logs the Ethereal preview URL.
+2. **Email OTP:** verify code (6 digits, hashed at rest, 10 min expiry, max 5 attempts, resend cooldown 30 s) → issues tokens. Marks the college email verified.
+3. **Phone:** user enters phone number.
+4. **Phone OTP:** there is no SMS provider (no paid services). The OTP is **generated, hashed, and logged to the server console** (and optionally echoed in the response when `DEV_OTP_ECHO=true`). The UI must state "Development mode: code is shown in the server log". Document SMS as a future enhancement.
+5. Rate limit all OTP endpoints (per IP and per target).
+
+### 6.2 Tokens
+- Access JWT (15 min) containing `sub`, `sid` (session id), `role`.
+- Refresh token: random 256-bit value, stored **hashed**, **rotated on every use**; reuse of an old token revokes the whole session family.
+- Mobile stores tokens in `expo-secure-store`; the API client refreshes transparently on 401 and retries once.
+- Admin auth is separate: email + password (bcrypt hash; seeded from env) with an admin-audience JWT.
+
+### 6.3 Verification screens and rules
+1. **Passenger/college verification = email OTP on an allowed college domain.** This marks the user as a verified member. Until verified, the user cannot request or offer rides (API returns 403 `NOT_VERIFIED`).
+2. **ID card step (UI only):** an optional screen with "Capture ID card" using `expo-camera` or `expo-image-picker`, showing the preview **locally**. It does **not** scan, upload or store anything. Label it clearly: *"ID scanning is coming soon. Nothing is uploaded or saved."*
+3. **Rider verification (vehicle):** "Become a rider" form: vehicle type (bike/car), **registration number** (validated format, normalized, unique), make/model, colour, seats (car 1-4), optional vehicle photo, safety declaration checkbox. Submitting creates a `PENDING` vehicle.
+4. An **admin approves or rejects** with a reason. The rider is notified in real time (socket) and by push where available. Only `APPROVED` vehicles can be used for offers.
+5. Role switch rule: choosing **Rider** without an approved vehicle opens a prompt: "Verify your vehicle to start offering rides" → Become-a-rider form.
+6. Admin can set `needs_reverify` on a user (forces the email OTP again) or suspend/ban.
+
+---
+
+## 7. The Matching Engine (core of the system)
+
+Location: `apps/api/src/matching/`. Structure it as a **pure core** (no database or network calls inside the core functions) plus **adapters**:
+
+- `IndexStore` interface: `insertRoute(offerId, nodes)`, `removeRoute(offerId)`, `lookupCells(cellKeys): IndexedNode[]`, `offerSnapshot(ids)`. Implementations: **Postgres** (production) and **in-memory** (unit tests).
+- `RoutingProvider` interface: `route(waypoints)`, `nearest(point)`, `walkDistance(a, b)`.
+- `matchRequest(request, config, deps)` and `matchOffer(offer, openRequests, config, deps)` orchestrate the stages below and return **ranked proposals with a full reason trace** (also used by the "Why this match?" panel and by tests).
+
+### 7.0 Notation (same as the paper)
+
+| Symbol | Meaning |
+|---|---|
+| `X = (X_S, X_D, X_T, X_F)` | Ride offer: start, destination, departure time, free seats |
+| `R = (R_S, R_D, R_T)` | Ride request: pickup, drop, requested time (now) |
+| `SP(X_S, X_D) = (X_1 … X_n)` | The offer's shortest road route as an ordered node list |
+| `C_S`, `C_D` | Nodes in the search areas around `R_S` and `R_D` |
+| `S_S = C_S ∩ SP`, `S_D = C_D ∩ SP` | Offer nodes inside each search area |
+| `X_a`, `X_b` | Offer nodes closest to `R_S` and `R_D` |
+| `seq(N)` | The node's order along the offer's route (1 = start) |
+
+### 7.1 Stage A: Route → nodes (done when an offer is created or its route changes)
+
+1. **Snap** the rider's start and end to the road network (`nearest`).
+2. **Route** them with the routing provider: full geometry plus per-segment `distance` and `duration` annotations. This is the offer's **shortest path** (Dijkstra-class routing, as the paper uses). Store geometry, total distance, total duration.
+3. **Densify** the geometry into nodes at a fixed spacing (config `nodeSpacingM`, default **50 m**): walk along the polyline accumulating distance; emit a node every 50 m by linear interpolation, **always including the first and last point**. For each node store: `seq` (1…n), `lat/lng`, `cum_dist_m` (distance from start along the route), `cum_time_s` (interpolated from per-segment durations).
+4. **Cell key** (the inverted-index term). Project each node to local metres using an equirectangular projection around `CAMPUS_CENTER` (`x = R·Δlng·cos(lat0)`, `y = R·Δlat`), then `cell_key = floor(x / cellSizeM) + ":" + floor(y / cellSizeM)` with `cellSizeM = nodeSpacingM`. The same function (in `packages/shared`) is used for indexing and for querying.
+5. **Insert** all nodes into `route_nodes` in one transaction. The offer becomes matchable only when `state = ACTIVE` (Accepting rides ON).
+
+### 7.2 Stage B: Record-level inverted index
+
+`route_nodes` *is* the paper's record-level inverted index:
 
 ```
-baseFare      = ₹10
-perKm         = ₹4 (two-wheeler) | ₹6 (four-wheeler)   // fuel-offset oriented
-sharedDistance = distance(X_a → X_b) along the rider's route (km)
-fare = round(baseFare + perKm * sharedDistance)
-platformFee = ₹0 (campus pilot)
+term  = cell_key                       (a ~50 m geographic cell, the "node")
+posting = (offer_id, seq, lat, lng, cum_dist_m, cum_time_s)
 ```
 
-For 4-wheelers with more than one passenger, mention "fare per passenger". Show a comparison line: "Typical auto/bike taxi for this trip: ₹X (you save ₹Y)", with the auto price estimated as `₹30 + ₹14/km` for the same distance.
+Looking up a term returns every offer whose route passes through that cell, **with the node's order** (the paper's "Node order" column), so direction can be checked without loading whole routes. The lookup is a primary-key-style B-tree lookup (`WHERE cell_key = ANY($1)`), so cost depends on the number of cells in the search area, **not** on the number of offers in the system.
 
-### 3.4 Matching configuration (default values, editable in the demo)
-
-| Parameter | Default | Notes |
-|---|---|---|
-| `searchRadius` (walking) | 0.6 km (≈ 2.4 grid units) | Defines C_S and C_D |
-| `searchShape` | `bbox` | `circle` or `bbox` (toggle in demo) |
-| `timeWindowMin` | 15 | ±15 min around `R_T`, minus travel time to pickup |
-| `walkSpeedKmh` | 5 | Used for time-feasibility |
-| `driverMaxDetourKm` | per rider (default 1.5) | Set in rider UI and scenario data |
-| `minFreeSeats` | 1 | |
-| `topN` | 3 | How many ranked matches the passenger/rider sees |
-
-**Detour computation**: because the paper defers detour to the matching conditions, define it concretely: `detour = SP_len(X_S → X_a) + SP_len(X_a → X_b) + SP_len(X_b → X_D) − SP_len(X_S → X_D)` using the road graph, plus the extra distance of the passenger pickup/drop offsets if the rider must leave the route to reach the actual pickup point. Show the number in the UI and compare it with the rider's limit.
-
-**Time feasibility**: the rider reaches `X_a` at `X_T + dist(X_S→X_a)/riderSpeed`; the passenger reaches `X_a` at `R_T + walk(R_S→X_a)`. Match if `|riderArrival − passengerArrival| ≤ timeWindowMin` (or rider arrives before and the passenger can be there by then). Rider speed: 22 km/h (two-wheeler in campus traffic) / 20 km/h (four-wheeler).
-
----
-
-## 4. PART 1: Rider and Passenger Interface (`app.html`)
-
-A mobile-style prototype that demonstrates the end-to-end product flow. It should render inside a phone-shaped frame on desktop (centered, ~390 × 800) and fill the screen on mobile.
-
-### 4.1 Multi-user simulation (important)
-
-A single page cannot be both users at once, so support **two modes**:
-
-1. **Split view (default on desktop)**: two phone frames side by side, one for a **Passenger** and one for a **Rider**, sharing the same in-page state, so the reviewer sees both sides of an interaction at once. Include a header toggle: **"Single phone" / "Split view"**.
-2. **Single phone**: the start page asks "I'm a Rider / I'm a Passenger" and the app follows that role. Use `BroadcastChannel` + `localStorage` so opening `app.html` in **two browser tabs** also works as rider and passenger live.
-
-All state lives in `store.js` with a publish/subscribe API (`store.subscribe(fn)`, `store.dispatch(action)`), so both frames and tabs stay in sync.
-
-### 4.2 Screen flow
-
-**Screen 0: Start page**
-- Campus Pool logo, tagline ("Share the ride. Split the cost."), and two large cards: **"I need a ride" (Passenger)** and **"I'm driving" (Rider)**.
-- Small footer: demo-mode toggle and a link to the Algorithm Demo (`demo.html`).
-- Lightweight mock "login": pick a demo student profile (name, department, year, verified badge, rating). Provide ~6 seeded profiles. Show "Campus ID verified ✓" badge.
-
-**Passenger flow**
-
-1. **Request screen**: map (shared city) + two inputs: **Pickup** and **Drop**. Pickup defaults to "Current location" (set it to a landmark such as Hostel Block A). Both inputs are searchable dropdowns of landmarks, **and** the user can tap the map to drop a pin on the nearest road node. Pins snap to the road graph.
-2. Options: **Ride now** vs **Schedule** (time picker); **vehicle preference** (any / two-wheeler / four-wheeler); optional **women-only** toggle (matches only verified women riders; see 4.4).
-3. Show **fare estimate** and "You save ₹X vs auto" before sending. The **"Request ride"** button is disabled until both points are valid and distinct (inline validation messages).
-4. **Searching state**: after sending, show a **countdown timer** (default **2:30**, configurable 2:00-3:00 in a demo settings drawer) with an animated radar/pulse and the text "Waiting for a rider to accept...". Provide a **"Demo speed" control (1x, 5x, 20x)** so the reviewer need not wait 2.5 real minutes. Provide "Cancel request".
-5. **Outcomes**:
-   - A rider accepts → **Match found** card: rider name, vehicle (type + plate), rating, ETA to pickup, fare, a 4-digit **ride OTP**, and a live mini-map with the rider's dot moving toward the pickup.
-   - Timer expires → "No rider accepted in time" with options: *Retry*, *Widen search (+0.3 km)*, *Schedule instead*.
-6. **Trip in progress** (simulated): rider dot animates along the route; statuses `Rider on the way → Arrived → In ride → Completed`. After completion show fare split summary and a 1-5 star rating screen.
-
-**Rider flow**
-
-1. **Setup screen**: rider's **Start point** and **End point** (same dropdown + map-tap input), **departure time** (now/schedule), **vehicle** (two-wheeler / four-wheeler), **free seats** (1 for two-wheeler, 1-4 for four-wheeler), **max detour** slider (0.5-3 km). The route is previewed on the map as a drawn path with its distance and ETA.
-2. **Accepting-rides toggle**: a prominent **"Accepting rides" ON/OFF switch**. It's OFF by default. Only when ON (and the rider has valid start/end) does the rider become an **active offer** in the shared index and receive requests. Turning it OFF removes the offer and shows "You won't receive requests".
-3. **Recommended requests list** (live): each passenger request is run through `engine.match` against this rider's offer, and the list shows **only matching requests, sorted by score** (lowest average distance first). Each card shows:
-   - Passenger name/rating, pickup → drop labels
-   - **Match score** (avg walking distance, e.g. "180 m"), **detour** (e.g. "+0.9 km, within your 1.5 km limit"), fare earned, time to pickup, seats needed
-   - **"Why this match?"** expandable chip: shows pickup node order < drop node order ✓, seats ✓, detour ✓, time ✓
-   - **Accept** and **Reject** buttons. Reject removes the card (and the passenger's request moves to the next-ranked rider if any). Accept confirms the ride, decrements free seats, and notifies the passenger.
-4. After accepting: **navigation view** with pickup waypoint, OTP entry to start the ride, "Start ride", "Complete ride" buttons; free seats update and the list re-ranks (if seats hit 0, remaining requests disappear).
-5. If there are no matching requests, show a friendly empty state ("Listening for requests along your route...").
-
-### 4.3 Request lifecycle (state machine)
-
-`DRAFT → SEARCHING → (OFFERED_TO_RIDER → ACCEPTED | REJECTED → next rider) → MATCHED → PICKUP_PENDING → IN_RIDE → COMPLETED` plus `EXPIRED` and `CANCELLED`. Implement it as an explicit state machine in `store.js`, with timestamps. A request is offered to the **best-ranked rider first**; show on the passenger's side "Sent to rider #1 of 3" progress and, if rejected or unanswered, cascade to the next. For the simplified prototype it is acceptable that requests are visible to all matching riders simultaneously (the first accept wins); **pick one behavior and state it in the UI clearly**.
-
-### 4.4 Safety and trust (campus-specific)
-
-Include lightweight, clearly mocked versions:
-- "Campus ID verified" badge, department/year display.
-- Ride **OTP** at pickup.
-- **Share trip** button (opens a fake share sheet) and **SOS** button (shows a modal with campus security contact; no real calls).
-- **Women-only rides** option and a **same-department / same-hostel** preference filter.
-- Rating after each ride; riders under 3.5 rating show a caution badge.
-- Report-a-problem link (stub).
-
-### 4.5 Seed data
-
-Pre-populate ~8 active riders and ~6 pending requests along the city graph so the rider interface isn't empty on first load, with a **"Reset demo data"** button and a **"Add random passenger request"** button (for reviewers testing the rider's list).
-
----
-
-## 5. PART 2: Animated Algorithm Demo (`demo.html`)
-
-A cinematic but readable, step-by-step animation of the matching algorithm running on the city map.
-
-### 5.1 Layout (desktop)
-
-- **Left (~65%)**: the large map canvas.
-- **Right (~35%)**: **Step panel** containing: current step title and a plain-English explanation, the **formula** for that step (rendered as styled monospace text), a **live data readout** (numbers computed by the engine), and the **scenario picker** (Part 3).
-- **Bottom bar**: playback controls: **Play / Pause, Step Back, Step Forward, Restart, Speed (0.5x, 1x, 2x, 4x)**, a **timeline/progress stepper** showing the 8 stages (clickable to jump), and a toggle **"Auto-play"** vs **"Manual (click Next)"**.
-- Top bar: scenario dropdown, "Search shape: Circle / Bounding box" toggle, "Show node labels" toggle, "Show inverted index" toggle, "Narration on/off".
-- **Legend** (collapsible) explaining every color and symbol.
-
-### 5.2 Map rendering
-
-- Draw the city graph: roads (varying widths for arterial vs local), subtle blocks/parks as background shapes, landmark icons and labels (small, unobtrusive).
-- **Active riders**: **green dots** sitting on the road at the rider's current/start position, with a soft pulse. A small badge shows seats and vehicle icon. On hover/click: tooltip with offer `X = (X_S, X_D, X_T, X_F)`.
-- **Passenger**: when the request is made, a **bright white dot** with a glowing ring appears at the pickup location, a hollow flag marker at the drop, and a dashed line hint between them (not yet a route).
-
-### 5.3 Animation stages (strictly in this order)
-
-For each stage, the panel shows the title, explanation, formula and live numbers. The map animation must **visibly correspond** to the engine's trace.
-
-| # | Stage | What the map shows | Panel content |
-|---|---|---|---|
-| 0 | **Idle: riders online** | Green rider dots on roads. A few rider routes faintly visible on hover. | "N riders are accepting rides. Each has a ride offer X." |
-| 1 | **Passenger request** | White dot appears with ripple animation at pickup; drop pin appears. | `R = (R_S, R_D, R_T)` with actual values. |
-| 2 | **Route → nodes** | Each active rider's shortest path is drawn (Dijkstra wavefront animation optional), then **splits into tiny nodes** that pop in sequentially along the path, each rider in their own color with order numbers (1..n). Passenger's pickup and drop areas also get nodes. | `SP(X_S, X_D) = (X_1 ... X_n)`; node count per rider; Dijkstra explanation. |
-| 3 | **Inverted index** | A side mini-table fills: node id → list of rider ids (+ order). Highlight a node and the riders pointing to it. Flying "tags" from nodes into the table. | "Node → [(offer, order)]". Show index size. |
-| 4 | **Search areas** | Expanding translucent **circle** (or **bounding box**, per toggle) around pickup `C_S` and drop `C_D`; nodes inside light up cyan. If the toggle is flipped mid-demo, animate the transform from circle to box and show candidate node counts for both. | `C_S`, `C_D`; radius; bbox `minLat, maxLat, minLng, maxLng`; count of nodes. |
-| 5 | **Intersection** | Rider nodes that fall inside `C_S` flash (source intersection `S_S`); nodes in `C_D` flash a different color (`S_D`). Riders with both non-empty sets stay highlighted; others **fade out** with a "no overlap" label. | `S_S = C_S ∩ SP`, `S_D = C_D ∩ SP`; list of surviving candidates; eliminated riders and why. |
-| 6 | **Closest nodes** | For each surviving rider, draw thin lines from the passenger's pickup to the nearest node in `S_S` (`X_a`) and from drop to the nearest in `S_D` (`X_b`); show distances as labels. | `X_a`, `X_b`, `d(R_S, X_a)`, `d(R_D, X_b)` in meters. |
-| 7 | **Direction check** | Order numbers of `X_a` and `X_b` appear as badges on each rider's route; an arrow runs along the route direction. Pass: green tick and `order(X_a) < order(X_b)`. Fail: red cross, rider route turns red then fades. | `Sequence(X_a) < Sequence(X_b)` with numbers. |
-| 8 | **Matching conditions** | Three check chips per rider animate in sequence: **Seats ≥ 1**, **Detour ≤ limit** (draw the detour path as a dashed deviation highlighting extra distance), **Time window ±15 min** (a mini timeline bar shows rider vs passenger arrival). Failing riders are crossed out with the exact reason. | Detour km vs limit, free seats, time delta in minutes. |
-| 9 | **Multi-offer ranking** | Surviving riders are listed as a leaderboard; each score `(d_S + d_D)/2` is computed with an animated count-up; bars sort smoothly into rank order. | The scoring formula with each rider's numbers; rank 1..k. |
-| 10 | **Best rider selected** | Winner's route glows; others dim. A **request card** flies from the passenger dot to the winner rider's dot. | "Rider X is the best match: avg distance Y m, detour Z km, fare ₹F". |
-| 11 | **Rider decision** | An in-demo card (as in the rider UI) with **Accept** and **Reject** buttons. **Accept** → the rider's dot moves along its route to the pickup node, the white dot turns green-white (matched), then both travel to the drop. **Reject** → the card shakes, the rider is marked rejected, the system **cascades to the next-ranked rider** (loops back to step 10 with the next candidate). If none left → "No match, passenger notified". | Final outcome + summary stats (nodes scanned, candidates pruned at each stage). |
-
-(Stages 0-11 are the full pipeline; the 8-chip top stepper may group them as: Setup · Nodes · Index · Search area · Intersect · Closest nodes · Direction · Conditions · Rank · Select.)
-
-### 5.4 Animation engineering requirements
-
-- Use `requestAnimationFrame` with a timeline controller. Each stage is an object `{ id, enter(ctx), update(t, ctx), exit(ctx), duration }`, so Back / Forward / Restart / Jump work reliably (stages must be **idempotent**: re-entering a stage fully re-renders it from the engine trace, no accumulated drawing state).
-- Drive everything from `engine.trace(scenario)` (Section 6.3). Do not recompute in the renderer.
-- Smooth easing; node pop-in staggering; **performance target 60 fps** with ~10 riders × ~100-200 nodes each. Pre-render the static road layer to an offscreen canvas.
-- Hi-DPI aware canvas (`devicePixelRatio`) and resize handling.
-- Pause on `visibilitychange`.
-- Optional **narration captions** at the bottom of the map synced with each stage (text only).
-- Tooltips/hovers on riders, nodes, and index rows; clicking a rider locks a "focus" view of its numbers.
-
-### 5.5 Extra educational overlays (nice-to-have, include if feasible)
-
-- **Complexity / pruning counter**: "Brute force would check N riders × M nodes; the index checked K nodes." Show the pruning funnel (all riders → after intersection → after direction → after conditions → ranked).
-- **Circle vs Bounding Box comparison** (ties to the paper's optimization): show query nodes scanned and a simulated timing for each.
-
----
-
-## 6. Matching Engine Specification (`engine.js`)
-
-### 6.1 Data shapes
-
-```js
-// Node
-{ id: 'n_0421', x: 6.4, y: 4.0, lat: ..., lng: ... }
-
-// RideOffer (X)
-{ id: 'R1', name: 'Arjun', vehicle: '2W'|'4W', start: 'nodeId'|landmark, dest: 'nodeId'|landmark,
-  departTime: 'HH:MM' | minutes, freeSeats: 1, maxDetourKm: 1.5, rating: 4.7, gender: 'M'|'F'|'X',
-  active: true }
-
-// Request (R)
-{ id: 'P1', name: 'Meera', pickup: nodeId|landmark, drop: nodeId|landmark, time: 'HH:MM',
-  seats: 1, preference: { vehicle: 'any', womenOnly: false } }
+Required DDL (raw-SQL migration):
+```sql
+CREATE TABLE route_nodes (
+  offer_id uuid NOT NULL REFERENCES ride_offers(id) ON DELETE CASCADE,
+  seq int NOT NULL,
+  cell_key text NOT NULL,
+  lat double precision NOT NULL, lng double precision NOT NULL,
+  geom geometry(Point,4326) NOT NULL,
+  cum_dist_m double precision NOT NULL, cum_time_s double precision NOT NULL,
+  PRIMARY KEY (offer_id, seq)
+);
+CREATE INDEX route_nodes_cell_idx ON route_nodes (cell_key);
+CREATE INDEX route_nodes_geom_idx ON route_nodes USING gist (geom);
 ```
 
-### 6.2 Functions (pure)
+**Moving riders (progress).** An ACTIVE offer stores `progress_seq`: the node nearest the rider's current GPS position, found by searching only a small window of `seq` values around the previous progress (cheap, monotonic). A node is a valid *pickup* only if `seq > progress_seq + safetyGapNodes` (the rider cannot go back). The index itself is **not** rewritten as the rider moves; progress is applied as a filter at query time.
 
-- `buildIndex(offers, graph, step=50m)` → `{ pathByOffer, index: Map<nodeId, [{offerId, order}]> }`
-- `searchArea(point, radiusKm, shape, graph)` → `Set<nodeId>` (circle or bbox)
-- `intersect(areaNodes, offerPath)` → array of `{nodeId, order}`
-- `closestNode(point, candidates)` → `{nodeId, order, distanceM}`
-- `directionOK(a, b)` → `a.order < b.order`
-- `detourKm(offer, a, b, graph)`
-- `timeOK(offer, request, a, config)`
-- `score(dS, dD)` → `(dS + dD) / 2`
-- `match(request, offers, config)` → ranked results with reasons for every pruned offer
-- `trace(request, offers, config)` → full **step-trace object** (below)
+### 7.3 Stage C: Search areas `C_S`, `C_D` (bounding box, as in the paper's optimization)
 
-### 6.3 Trace output (consumed by the animation)
+1. Snap the passenger's pickup/drop to roads (`R_S`, `R_D` keep the user's original points for distance scoring; snapped points `P`, `Q` are used for driving plans).
+2. Radius `r` = request's max walk (default 400 m, as in the paper's evaluation), widened by the dispatch schedule (7.8).
+3. Compute the **square bounding box** of side `2r` around the point, convert to the range of cell indices `[ix_min..ix_max] × [iy_min..iy_max]`, and generate the list of `cell_key`s (≈ 17 × 17 = 289 keys at r = 400 m, cell = 50 m).
+4. **Exact refinement:** the square includes corners up to ≈ 41 % farther than `r`. After the lookup, discard postings whose real distance (haversine) from the point exceeds `r`. Only a small set remains, so this is cheap.
 
-```js
-{
-  request, config,
-  paths:        [{ offerId, nodeIds: [...], lengthKm }],
-  index:        [{ nodeId, entries: [{offerId, order}] }],
-  areas:        { CS: { shape, nodeIds, bbox }, CD: { shape, nodeIds, bbox } },
-  intersections:[{ offerId, SS: [{nodeId, order}], SD: [{nodeId, order}], eliminated: bool, reason }],
-  closest:      [{ offerId, Xa:{nodeId, order, dM}, Xb:{nodeId, order, dM} }],
-  direction:    [{ offerId, ok, orderA, orderB }],
-  conditions:   [{ offerId, seatsOK, detourKm, detourOK, timeDeltaMin, timeOK, failReason }],
-  ranking:      [{ offerId, score, rank, fare }],
-  decisionQueue:[offerId, ...],       // order in which riders are asked
-  stats:        { totalNodes, scannedNodes, prunedAt: {...} }
-}
+### 7.4 Stage D: Pre-filters (applied in SQL/in the index lookup, cheapest first)
+
+Offer is `ACTIVE`; `free_seats ≥ request.seats`; rider ≠ passenger; neither user blocked/suspended; vehicle type matches the passenger's preference (bike/car/any); passenger-gender and rating filters satisfied (7.9); departure-time margin pre-check (`|depart_at − now| ≤ timeMargin` or rider already moving).
+
+### 7.5 Stage E: Intersection
+
+```
+S_S(X) = C_S ∩ SP(X_S, X_D)      (paper eq. 3, 8)
+S_D(X) = C_D ∩ SP(X_S, X_D)      (paper eq. 4, 9)
+```
+Run the lookup for the pickup cells and for the drop cells. Group the postings by `offer_id`. An offer is a **candidate only if both `S_S` and `S_D` are non-empty for that same offer**; all others are dropped with reason `NO_OVERLAP`.
+
+### 7.6 Stage F: Closest nodes and direction check
+
+- `X_a` = node in `S_S(X)` (with `seq > progress`) minimizing `haversine(R_S, node)`.
+- `X_b` = node in `S_D(X)` minimizing `haversine(R_D, node)`.
+- **Direction check (paper eq. 5):** `seq(X_a) < seq(X_b)`. Otherwise drop with reason `WRONG_DIRECTION` and record both sequence numbers.
+- **Relaxed pair selection** (config `relaxedPairs`, default **on**): if the closest pair fails, choose the valid pair `(a ∈ S_S, b ∈ S_D, seq(a) < seq(b))` minimizing `d(R_S,a) + d(R_D,b)`. Needed for routes that loop. If no valid pair exists, reject as `WRONG_DIRECTION`. Setting it off reproduces the paper exactly.
+- Minimum shared distance: `cum_dist(X_b) − cum_dist(X_a) ≥ minSharedM` (default 300 m), else `TOO_SHORT`.
+
+### 7.7 Stage G: Matching conditions
+
+Evaluated for direction-valid candidates, cheapest first; each failure records a reason code.
+
+**1. Available seats.** `free_seats ≥ request.seats` (re-checked atomically at accept; paper: seats decrease when a passenger joins).
+
+**2. Pickup/drop plan and driver detour** (the paper's "maximum detour distance defined by the driver"). Two plans are evaluated:
+
+- **Plan WALK:** the passenger walks to the route: pickup = `X_a`, drop = `X_b`. Walking distances `w_p = d(R_S, X_a)`, `w_d = d(R_D, X_b)` (walking route via the foot routing instance if configured, else haversine × 1.3 labelled as an estimate) must each be ≤ passenger's max walk. **Driver detour = 0** (both points are on the rider's route).
+- **Plan DRIVE:** the rider picks up and drops at the passenger's snapped points `P` and `Q`. Compute the exact insertion detour with the routing engine:
+
+  ```
+  detour = L(S_cur → P) + L(P → Q) + L(Q → D) − L_remaining(S_cur → D)
+  ```
+  where `S_cur` is the rider's current position (or `X_S` if not started), `L_remaining` comes from the stored `cum_dist` (route length from progress to the end), and `L(...)` for the three legs is **one routing call** with waypoints `[S_cur, P, Q, D]` (existing accepted stops are included in order of their route `seq`). Valid if `detour ≤ offer.max_detour_m`. Walking = 0.
+
+Efficiency: before any routing call, apply a lower bound (`detour ≥ 0.8 · (d_straight(S_cur,P) + d_straight(P,Q) + d_straight(Q,D) − L_remaining)`) and skip plans that already exceed the limit. Only survivors (typically ≤ 5) trigger routing calls; cache results by endpoint pair.
+
+**Plan choice:** among valid plans pick the one minimizing `cost = walk_total_m + detourWeight · detour_m` (`detourWeight` default 2). If neither plan is valid, reject with `DETOUR_TOO_LARGE` or `WALK_TOO_FAR`. The chosen plan, walking distances and detour are stored on the proposal and shown to both users.
+
+**3. Departure-time margin** (paper: e.g. 08:30 ± 15 min, taking the driver's travel time to the pickup into account):
+```
+rider_eta  = (offer not started ? depart_at + cum_time(pickup) : now + (cum_time(pickup) − cum_time(progress)))
+             (for plan DRIVE use the routed duration S_cur → P instead)
+pax_ready  = now + walk_time(plan WALK ? w_p : 0)
+valid if |rider_eta − pax_ready| ≤ timeMargin     (default 15 min)
+```
+Be honest in docs: ETAs use free-flow road speeds from OSRM (no live traffic).
+
+**4. Preference filters:** female-rider-only, same-department, minimum rider rating (7.9).
+
+### 7.8 Stage H: Multi-offer ranking (paper eq. 10) and dispatch
+
+For each surviving offer:
+```
+score(X) = ( d(R_S, X_a) + d(R_D, X_b) ) / 2          lower is better
+```
+(`d` = straight-line distance from the passenger's real points to the chosen nodes; the paper's proxy for walking/detour.) Sort ascending. **Tie-break** when scores differ by less than ε (default 15 m): smaller detour → higher rider rating → earlier rider ETA. Keep the top `K` (default 3).
+
+**Dispatch (mutual accept):**
+1. Create a `PENDING` **proposal** for each of the top K offers (`decision_deadline = now + proposalTimeout`, default 40 s). The proposal appears in each rider's **recommendation list** (socket event `proposal.created`).
+2. The rider accepts or rejects. Acceptance runs the **atomic claim** (7.11); the first accept wins; other pending proposals for that request become `WITHDRAWN` and those riders get `proposal.withdrawn`.
+3. **Cascade + widening.** The request lives for `requestWindow` (default **150 s**, configurable 120-180). If all proposals reject/expire, the matcher re-runs with the next-ranked candidates, then **widens** in steps (at ≈ 0 s / 50 s / 100 s): radius 400 → 600 → 800 m, time margin 15 → 20 → 25 min. The passenger sees the current status text. After the window ends, the request becomes `EXPIRED` and the user may retry or widen manually.
+4. **Reverse matching (rider side).** The matcher also runs when the supply changes: when an offer becomes ACTIVE, when seats free up, and every N seconds while an offer is ACTIVE with open requests nearby (`matchOffer`). It evaluates all `SEARCHING` requests whose pickup/drop lie within the offer route's bounding box, using the **same stages A-H**. This is what fills the rider's recommendation list when the rider turns on *Accepting rides after* a request already exists.
+
+### 7.9 Preference semantics
+- **Vehicle:** passenger chooses `BIKE`, `CAR`, `ANY`.
+- **Female rider only:** only riders with self-declared gender `FEMALE`. Policy flag `FEMALE_ONLY_REQUIRES_FEMALE_PASSENGER` (default true): the option is offered to passengers whose profile gender is female. (This is a policy choice for the college to confirm.)
+- **Rider passenger-filter:** rider may restrict offers to female passengers only (same policy applies).
+- **Same department**, **minimum rider rating** (any / 4.0+), **max walk** (200/400/600 m).
+
+### 7.10 Configuration (rows in `config`, with defaults)
+`nodeSpacingM 50`, `cellSizeM 50`, `searchRadiusM 400`, `searchRadiusMaxM 800`, `timeMarginMin 15`, `minSharedM 300`, `topK 3`, `proposalTimeoutS 40`, `requestWindowS 150`, `detourWeight 2`, `tieEpsilonM 15`, `relaxedPairs true`, `safetyGapNodes 2`, `walkSpeedMps 1.3`, `maxDetourCapM 3000`.
+
+### 7.11 Atomic seat claim (required SQL)
+
+Accepting a proposal must be one transaction using `$queryRaw` so that two riders or a late cancellation can never double-book:
+
+```sql
+-- 1. claim the request (only one rider can win)
+UPDATE ride_requests SET state = 'ACCEPTED'
+ WHERE id = $request_id AND state = 'SEARCHING' AND valid_until > now()
+RETURNING id;
+-- 2. claim seats on the offer
+UPDATE ride_offers SET free_seats = free_seats - $seats
+ WHERE id = $offer_id AND state = 'ACTIVE' AND free_seats >= $seats
+RETURNING id, free_seats;
+-- if either returns no row: ROLLBACK and respond 409 NO_LONGER_AVAILABLE
+-- 3. insert ride, ride_stops, withdraw other proposals, set proposal ACCEPTED
 ```
 
-Every elimination must carry a **human-readable reason** string (e.g. "Route never enters the passenger's search area", "Drop-off comes before pickup on this route (order 42 → 17)", "Detour 2.3 km exceeds limit 1.5 km", "No free seats", "Departure 09:05 is 35 min from requested 08:30").
+### 7.12 Multi-passenger offers (cars)
+- An offer may host several concurrent rides. Each accepted ride adds a PICKUP and a DROP row to `ride_stops`, **ordered by route `seq`** (WALK plan uses `X_a/X_b`; DRIVE plan projects `P/Q` to the nearest route node). Seat availability uses the counter `free_seats` (simple and matches the paper). Interval-based seat reuse is a documented future enhancement.
+- For a DRIVE plan, after acceptance the offer's **planned route is re-computed** through the ordered stops; re-densify (7.1) and replace the offer's `route_nodes` in one transaction, preserving `progress_seq` mapping (recompute from the rider's current position). WALK-plan rides do not change the route.
+- The cumulative detour of all DRIVE stops must stay within `max_detour_m × (1 + 0.5·(passengers−1))`.
+
+### 7.13 Worked example (include in README and as a unit test)
+Rider route has 85 nodes (50 m apart). Passenger pickup lies 120 m from node `seq 14` and drop 90 m from node `seq 71`. Search radius 400 m. Lookup of the pickup cells returns nodes `seq 11…17` for offer A (S_S ≠ ∅) and the drop cells return `seq 68…74` (S_D ≠ ∅). `X_a = 14`, `X_b = 71`; `14 < 71` ✓ direction. Seats 1 ✓. Plan WALK: walks 120 m and 90 m, detour 0 ✓. Time: rider ETA to node 14 vs passenger ready: Δ = 3 min ✓. `score = (120 + 90)/2 = 105 m`. A second offer B with distances 250 m / 300 m scores 275 m → A is ranked first and shown first to the rider list/dispatch.
+
+### 7.14 Performance targets
+Engine stages A-H for one request: **p95 < 500 ms** with up to 200 active offers on a laptop (excluding network latency to OSRM, which is local). Provide a **test-only** benchmark that inserts synthetic routes generated by the real routing engine into a *test* database and logs timings per stage. It is never part of the running app.
 
 ---
 
-## 7. PART 3: The 10 Sample Scenarios (`scenarios.js`)
+## 8. Ride Lifecycle, OTP, Tracking, SOS
 
-Provide a dropdown/card gallery ("Scenario library") in the demo. Selecting a scenario resets the map, loads its riders and passenger, and shows a **"What this demonstrates"** blurb and an **"Expected outcome"** line. Each scenario is a JSON object:
+### 8.1 States
+- **Request:** `SEARCHING → ACCEPTED | EXPIRED | CANCELLED`
+- **Proposal:** `PENDING → ACCEPTED | REJECTED | EXPIRED | WITHDRAWN`
+- **Offer:** `INACTIVE ⇄ ACTIVE → COMPLETED | CANCELLED` (`free_seats = 0` means unmatchable but still active)
+- **Ride:** `ACCEPTED → ARRIVED → IN_PROGRESS → COMPLETED`; `CANCELLED` allowed from `ACCEPTED/ARRIVED` by either party (record who/why).
+Implement the transitions as **explicit, unit-tested functions** that reject illegal moves (409).
 
-```js
-{
-  id: 'S01', title: 'Perfect match',
-  difficulty: 'Easy' | 'Medium' | 'Hard',
-  teaches: 'one-line learning goal',
-  config: { /* optional overrides: searchShape, radius, timeWindowMin */ },
-  passenger: { name, pickup, drop, time, seats },
-  riders: [ { id, name, vehicle, start, dest, departTime, freeSeats, maxDetourKm, ... } ],
-  expected: { winner: 'R1' | null, notes: '...' },
-  rejectScript: [ 'R1' ]  // optional: riders that auto-reject in the demo (for cascade scenarios)
-}
+### 8.2 OTP
+At acceptance generate a 4-digit ride OTP. Only the **passenger** can read it. The rider enters it to start the ride (`IN_PROGRESS`). Max 5 attempts, then the ride requires a cancel or admin help.
+
+### 8.3 Live tracking (real GPS only)
+- The rider app reports location over the socket: every **3-5 s** while a ride is `ACCEPTED/ARRIVED/IN_PROGRESS`, every **10-15 s** while only *Accepting rides*. The passenger app reports every 5 s while waiting at pickup and during a ride.
+- The server validates (accuracy < 100 m, plausible speed), stores points, updates the offer's `progress_seq`, computes remaining distance/ETA from the stored route, and broadcasts `ride.location` to `ride:{id}` and `admin:live`.
+- **Privacy:** before acceptance, a passenger never sees individual rider positions. After acceptance the passenger sees the rider live; the rider sees the passenger's pickup point (and the passenger's live position only during pickup).
+- Location points older than 7 days are deleted by a job.
+
+### 8.4 SOS
+`POST /sos` (or socket event): creates an `incident` with the user's last location and ride context, emits `sos.created` to `admin:live`, and notifies the other party. The app shows a confirmation, an "Call emergency (`EMERGENCY_NUMBER`)" button (opens the phone dialer), and the incident status. Admin can acknowledge/resolve with notes.
+
+### 8.5 Completion and rating
+The rider completes each passenger at their drop point; the server computes the final fare (Section 9), writes receipts, and prompts both users to rate (1-5 stars + optional tags/comment). Ratings update `rating_avg` (use a smoothed average with a small prior).
+
+---
+
+## 9. Fare: Fuel Cost Split Equally Among Everyone On Board
+
+The fare is the **trip's fuel cost divided equally among all people in the vehicle, including the rider**.
+
+```
+fuel_cost(leg) = (leg_distance_km / mileage_km_per_litre[vehicle_type]) × fuel_price_per_litre
+share_per_person(leg) = fuel_cost(leg) / (passengers_on_board(leg) + 1)      // +1 = the rider
+passenger_fare = Σ over legs the passenger is on board of share_per_person(leg)
 ```
 
-Use the landmark names from 3.2. Scenarios (the engine **computes** the actual result; the table's "Expected" is the intended behavior to validate against and to write into `expected`):
-
-| ID | Title | Setup (passenger; riders) | Demonstrates | Expected |
-|---|---|---|---|---|
-| **S01** | Perfect match | P: Hostel Block A → Metro Station, 08:30. R1: Hostel Block B → Metro Station, 08:28, 3 seats, detour 1.5 km. R2 (north-west: Bus Stand → City Hospital, 08:30). R3 (south: Railway Station → City Mall, 08:30). | Baseline flow; non-overlapping riders get pruned at intersection. | R1 wins; R2 and R3 pruned at intersection. |
-| **S02** | Multiple riders, closest wins | P: Campus Main Gate → Tech Park, 09:00. Three riders all headed to Tech Park along slightly different roads (R1 passes 120 m from the gate, R2 passes 350 m, R3 passes 500 m), all valid on seats/time/detour. | Ranking by `(d_S + d_D)/2`. | Rank order R1 < R2 < R3; R1 selected. |
-| **S03** | Wrong direction | P: Central Library → Campus Main Gate (west-bound). R1 travels Campus Main Gate → Central Library (east-bound on the same road). R2 valid, a bit farther. | Direction check `order(X_a) < order(X_b)` rejects the opposite-direction rider. | R1 fails direction (e.g. order 61 → 12); R2 wins. |
-| **S04** | Detour too large | P: Sports Complex → Railway Station. R1 route passes near pickup but dropping off needs a 2.6 km detour, limit 1.0 km. R2 route needs 0.7 km, limit 1.0 km. | Max-detour condition and the dashed detour visualization. | R1 rejected (detour 2.6 > 1.0); R2 wins. |
-| **S05** | No free seats | P: Hostel Block A → City Mall, 2 passengers requested? (use 1 seat). R1: perfect geometry but `freeSeats: 0` (full 4-wheeler). R2: a two-wheeler, 1 free seat, slightly longer walk. | Seat condition ahead of ranking. | R1 pruned (0 seats) despite best score; R2 wins. |
-| **S06** | Time window mismatch | P: Campus Main Gate → Metro Station, requested 08:30. R1 departs 09:05 (35 min off, out of ±15), R2 departs 08:20 (within the window), R3 departs 08:50 pre-scheduled but rider reaches pickup 22 min later. | Time-window condition, pre-scheduled vs instant. | R1 and R3 rejected on time; R2 wins. |
-| **S07** | No match found | P: Lake Layout → Tech Park. Only riders elsewhere (R1 in the south-east, R2 heading to the Bus Stand). | Empty intersection, graceful "no match" outcome and passenger options (retry/widen/schedule). | All pruned at intersection; `winner: null`. |
-| **S08** | Circle vs bounding box | P: City Hospital → Campus Main Gate. R1 passes through the **corner** of the passenger's bounding box (inside the box, outside the circle, ~0.78 km from the pickup). R2 clearly inside both. Run with `searchShape: 'bbox'` and compare against `'circle'`. | The paper's performance optimization and its accuracy trade-off (bbox admits corner candidates the circle excludes). | With bbox: R1 and R2 both candidates, R2 likely ranks first on score; with circle: R1 never intersects. |
-| **S09** | Reject cascade | P: Hostel Block B → City Mall. R1, R2, R3 all valid with scores 150 m, 220 m, 310 m. `rejectScript: ['R1', 'R2']`. | Rider rejection → next ranked rider; full decision queue. | R1 rejects, R2 rejects, R3 accepts. |
-| **S10** | Campus rush hour (stress case) | P: Hostel Block A → Central Library, 08:45 (class time). 10 riders at once: 2 wrong direction, 2 full, 2 time-mismatched, 1 over detour, 1 outside the area, 2 valid (scores close: 210 m and 215 m). | Everything combined; pruning funnel; tie-breaking (when scores are within 10 m, prefer higher rating, then smaller detour). | Funnel 10 → ... → 2 ranked; winner decided by tiebreak. |
-
-**Notes for implementation**
-
-- Place riders concretely on the graph so that numbers are realistic; after building them, run the engine and **confirm each scenario's `expected` outcome by assertion** in a hidden `?selftest=1` mode that prints PASS/FAIL per scenario in the console and on a small overlay. Adjust coordinates (not the algorithm) until outcomes match the intended teaching goal.
-- Include a **"Custom scenario"** option: click on the map to place a passenger, drag riders, or edit a rider's seats/detour/time in a side form, then re-run the animation. (Nice-to-have, but strongly recommended.)
+- Legs are the segments of the ride between consecutive stops (from `ride_stops`), so a passenger who rides only part of the trip pays only for their segments, and the cost of shared segments is split among everyone on board.
+- Config rows: `mileage_km_per_litre` per vehicle type (defaults: BIKE 40, CAR 15), `fuel_price_per_litre` (set by admin), `currency` (INR), rounding (round **up** to the next whole rupee, never below ₹1).
+- **Estimate (before matching):** use the routed distance `P → Q`. Show `≈ ₹X` assuming **one passenger + rider** (cost ÷ 2) and a note "gets cheaper if more people join". For `ANY` vehicle show a range (bike to car).
+- **Final fare** is computed at completion from the final stop sequence and leg distances (planned route distances from the stored geometry). The rider's own share is recorded too (for the rider's "Total received/cost recovered" line). No real money moves: show "Pay your rider directly" on the receipt.
+- Implement as a **pure function in `packages/shared`** with unit tests (single passenger, two passengers overlapping, two sequential passengers, partial overlap, early drop).
 
 ---
 
-## 8. Additional Factors and Edge Cases to Handle (missing from the base document)
+## 10. REST API (all inputs/outputs validated by shared Zod schemas)
 
-Implement these where they matter, and surface the ones visible to users:
+Base path `/v1`. JSON, ISO-8601 UTC times, coordinates `{lat, lng}`, money in integer paise or whole rupees (pick one, state it). Errors: `{ error: { code, message, details?, requestId } }`. Authenticated routes require the access token; mutating routes accept an `Idempotency-Key` header where noted.
 
-1. **Tie-breaking** when scores are equal or within 10 m: higher rating → smaller detour → earlier departure.
-2. **Seat requirement** `seats ≥ passenger.seats` (not only ≥ 1).
-3. **Same start/end validation** and a **minimum trip distance** (e.g., ≥ 300 m) for requests.
-4. **Request expiry**: 2-3 min timer; expired requests disappear from rider lists.
-5. **Concurrent accepts**: first accept wins; the other rider sees "Already taken".
-6. **Rider going offline mid-request**: request cascades to the next rider.
-7. **Rider's own maximum walking radius** for pickup (rider may refuse to leave the road: option "Passenger must be on my route").
-8. **Vehicle preference and gender/women-only filters** applied before intersection (pre-filter) and shown as "Filtered out" reasons in the demo.
-9. **Pre-scheduled rides**: stored offers/requests with a time; matching runs when within the time window of departure; the demo (S06) shows this.
-10. **Fare transparency**: per-passenger split shown before accept/reject.
-11. **Walking distances** shown to the passenger ("Walk 180 m to pickup", "Dropped 120 m from destination").
-12. **Safety features** (OTP, SOS, share trip, verified badges) present in the UI even if mocked.
-13. **Empty and error states** designed (no riders, no match, timeout, offline).
-14. **Reset/Restart** everywhere, with no state leaks between scenario runs.
-15. **Performance proof**: a small "Benchmark" button in the demo that generates 10,000 synthetic offers (headless, no animation) and reports the match time using the index with bbox vs circle (mirrors the paper's claim of 10,000 rides in under 0.4 s; report your actual measured time honestly).
-16. **Honest labeling**: a footer note: "Prototype with a synthetic city and simulated users. Algorithm based on Schreieck et al. (2016)."
+| Area | Endpoints |
+|---|---|
+| Auth | `POST /auth/email/otp`, `POST /auth/email/verify`, `POST /auth/phone/otp`, `POST /auth/phone/verify`, `POST /auth/refresh`, `POST /auth/logout`, `POST /push/register` |
+| Me | `GET /me`, `PATCH /me` (name, gender, department), `GET/PUT /me/saved-places` |
+| Vehicles | `POST /vehicles`, `GET /vehicles`, `PATCH /vehicles/:id`, `POST /vehicles/:id/photo` (multipart) |
+| Places | `GET /places/search?q=`, `POST /places/snap` (snap to road + label), `POST /places/reverse`, `GET /places/pickup-suggestions?near=` |
+| Routes | `POST /routes/preview` (waypoints → geometry, distance, duration) |
+| Offers (rider) | `POST /offers`, `GET /offers/active`, `PATCH /offers/:id`, `POST /offers/:id/activate`, `POST /offers/:id/deactivate`, `POST /offers/:id/end`, `GET /offers/:id/proposals` |
+| Requests (passenger) | `POST /requests/estimate`, `POST /requests`, `GET /requests/active`, `POST /requests/:id/cancel`, `POST /requests/:id/widen` |
+| Proposals | `GET /proposals/:id` (incl. reason trace), `POST /proposals/:id/accept`, `POST /proposals/:id/reject` |
+| Rides | `GET /rides/active`, `GET /rides/:id`, `POST /rides/:id/arrived`, `POST /rides/:id/start` (OTP), `POST /rides/:id/complete`, `POST /rides/:id/cancel`, `POST /rides/:id/rating` |
+| Safety | `POST /sos`, `GET /sos/:id` |
+| Wallet/history | `GET /wallet` (total spent, rider cost recovered), `GET /history?role=`, `GET /rides/:id/receipt` |
+| Support | `POST /tickets`, `GET /tickets`, `GET /tickets/:id`, `POST /tickets/:id/messages` |
+| Config | `GET /config/public` (service area, currency, limits) |
+| Health | `GET /health` (API, database, routing engine status) |
+| Admin (`/v1/admin`, admin JWT) | `POST /auth/login`, `GET /verification/vehicles?status=`, `POST /verification/vehicles/:id/decision`, `GET /users`, `GET /users/:id`, `POST /users/:id/actions` (suspend, restore, ban, force_reverify), `GET /rides?state=`, `GET /rides/:id/timeline`, `GET /live` (snapshot of offers, rides, incidents), `GET /incidents`, `POST /incidents/:id/actions`, `GET /tickets`, `POST /tickets/:id/messages`, `PATCH /tickets/:id`, `GET /config`, `PUT /config/:key`, `GET /audit-log` |
 
----
-
-## 9. Build Order (follow this sequence)
-
-1. `city.js`: graph, landmarks, Dijkstra, densified nodes, geometry helpers (distance, bbox, point-to-node snapping).
-2. `engine.js`: all pure functions + `trace`. Unit-test in the console with a small self-test harness.
-3. `scenarios.js`: 10 scenarios; run self-tests; tune coordinates until outcomes match Section 7.
-4. `demo.html` + `demo-render.js` + `demo.js`: static map first, then stages 0-11 one by one, then controls/stepper, then overlays and benchmark.
-5. `store.js` + `app.html` + `app.js`: start page → passenger flow → rider flow → sync (split view, then multi-tab).
-6. `index.html` hub, final polish (motion, empty states, accessibility), cross-browser check (Chrome, Firefox, Safari).
+Plus: `@fastify/rate-limit` globally and stricter on OTP/auth; `@fastify/cors` with an allowlist; `@fastify/multipart` limited to small images (type + size checks) stored under a gitignored `uploads/` directory served by `@fastify/static` only for approved purposes.
 
 ---
 
-## 10. Deliverables and Acceptance Checklist
+## 11. Real-Time (Socket.IO)
 
-**Deliver**: the complete folder with all files above, ready to run offline, plus a short `README.md` (how to open, how to use each part, file map, how the engine maps to the paper).
+- **Authentication:** the access token is sent in the handshake; reject invalid tokens. Authorize room joins on the server (a user can only join their own `user:{id}` and rooms of their own offers/requests/rides; only admins join `admin:live`).
+- Delivery is at-least-once; events carry `id` and `ts`. On reconnect the client refetches state through REST (source of truth), then continues with events.
 
-**Acceptance checklist**
+| Room | Events (server → client) |
+|---|---|
+| `user:{id}` | `vehicle.reviewed`, `account.updated`, `notification` |
+| `offer:{id}` | `proposal.created`, `proposal.withdrawn`, `proposal.expired`, `offer.updated` |
+| `request:{id}` | `request.status` (searching/widened/count), `request.accepted` (ride summary), `request.expired` |
+| `ride:{id}` | `ride.state`, `ride.location`, `ride.eta`, `ride.stops` |
+| `admin:live` | `ride.location`, `ride.state`, `offer.state`, `sos.created`, `sos.updated`, `verification.created` |
 
-- [ ] Opens via `file://` with no console errors; no network requests.
-- [ ] Start page: Rider / Passenger selection works; split view and single phone both work.
-- [ ] Passenger can't send a request until pickup and drop are valid; the timer (2-3 min, speed-adjustable) runs and ends in accept/expire states.
-- [ ] Rider can set start/end, toggle **Accepting rides**, see **algorithm-ranked** requests, and Accept/Reject; actions reflect on the passenger's screen.
-- [ ] Demo shows green rider dots, the bright white passenger dot, and all stages in order (nodes → index → search area → intersection → closest nodes → direction → conditions → ranking → selection → accept/reject).
-- [ ] Controls: play, pause, step back/forward, restart, speed, stage jump; every stage idempotent.
-- [ ] Circle vs bounding-box toggle works and S08 visibly differs.
-- [ ] All 10 scenarios load, run, and meet their `expected` outcome (self-test passes).
-- [ ] The animation is driven by real engine output (changing a rider's seats in Custom mode changes the result).
-- [ ] Responsive, keyboard-accessible, readable contrast, reduced-motion respected.
-- [ ] Code is clean, commented and organized as specified.
+Client → server: `location.update {lat,lng,accuracy,speed,heading,ts,rideId?|offerId?}`, `presence.ping`. (Accept/reject, SOS and everything state-changing also exist as REST calls; REST is the source of truth.)
 
-**Output format of your reply**: output each file in its own fenced code block labeled with its path, in the build order above. Do not truncate any file; if the output is too long, continue in follow-up messages file by file, starting with `city.js`, `engine.js` and `scenarios.js` since the other parts depend on them.
+---
+
+## 12. Background Jobs
+
+Jobs read the database each tick (so they survive restarts); keep them idempotent.
+- **Proposal timeout** (every 5 s): `PENDING` past `decision_deadline` → `EXPIRED`; trigger the cascade.
+- **Request expiry/widening** (every 5 s): advance `widen_level` and re-run `matchRequest`; expire past `valid_until`.
+- **Reverse matching tick** (every 10 s): `matchOffer` for active offers with open requests nearby.
+- **Offer cleanup:** offers `ACTIVE` with no location update for N minutes are auto-deactivated (rider notified).
+- **Retention cleanup:** old location points, expired OTP challenges, stale sessions.
+
+---
+
+## 13. Mobile App (Expo + React Native)
+
+### 13.1 Design parity
+Use **the same design as the earlier HTML prototype (Part 1: rider and passenger interface)**: same visual language, layout, copy and component hierarchy, adapted to native. If the earlier build prompt is available, follow its Section 4 and Section 3.1 for screens and tokens. Summary to apply:
+
+- **Theme file** (`theme.ts`): colour tokens, spacing, radius, typography; rounded cards and bottom sheets over a full-screen map.
+- **Semantic colours:** rider/active = green `#22c55e`; passenger = white dot with a bold dark ring and soft pulse (so it is visible on the light OSM map); accepted/best match = emerald/gold; rejected = red `#ef4444`; search area = translucent blue.
+- **Patterns to reproduce:** start/role cards; "Where to?" bar; two-field pickup/drop request screen with fare estimate and "You save ₹X vs auto" style comparison removed (fare is fuel-share only); searching screen with pulse/radar and countdown; match card; rider recommendation cards with a **"Why this match?"** expandable chip and accept/reject; OTP card; SOS modal; rating screen.
+- Remove prototype-only controls (demo speed, split view, reset buttons).
+
+### 13.2 Navigation (Expo Router)
+```
+app/
+├── _layout.tsx                 # providers: QueryClient, auth gate, socket, theme
+├── index.tsx                   # redirect by auth/verification/role state
+├── (auth)/ email.tsx, email-otp.tsx, phone.tsx, phone-otp.tsx
+├── (verify)/ college.tsx, id-card.tsx, become-rider.tsx, rider-status.tsx
+├── (tabs)/ home.tsx, wallet.tsx, profile.tsx
+├── passenger/ request.tsx, searching.tsx, match.tsx, ride.tsx, rate.tsx
+└── rider/ offer.tsx, recommendations.tsx, navigate.tsx, ride.tsx, rate.tsx
+```
+Route guards: unauthenticated → auth; unverified → verify; role screens only for allowed roles. Deep state restoration: on launch call `GET /rides/active`, `/requests/active`, `/offers/active` and resume the right screen.
+
+### 13.3 Screens (behaviour)
+
+1. **Auth:** email → email OTP → phone → phone OTP. Inline Zod validation (react-hook-form), resend timers, clear "development mode" note for phone OTP.
+2. **Verification:** college-email status (verified by OTP), optional **ID card capture** screen (camera/gallery preview only; "coming soon", nothing uploaded), **Become a rider** form (vehicle type, registration number, make/model, colour, seats, optional photo, declaration), pending/approved/rejected status with the admin's reason and a resubmit option.
+3. **Home:** full-screen OSM map with the user's live location; "Where to?" bar; **saved places** chips (add/edit/delete); **role switch** (Passenger / Rider). Rider without an approved vehicle gets the verify prompt.
+4. **Passenger:**
+   - **Request:** pickup defaults to current GPS; tap/long-press the map to drop a pin (**snaps to the nearest road** via `/places/snap` with a reverse-geocoded label); **search by name** (seed places first, then Nominatim, debounced ≥ 600 ms, minimum 3 characters); preferences (Bike / Car / Any; female rider only; same department; max walk; min rider rating); **fare estimate** (fuel cost split, Section 9); submit.
+   - **Searching:** server-authoritative countdown (`valid_until`, corrected for clock skew), live status text ("Sent to 3 riders", "Widening search to 600 m"), cancel.
+   - **Match found:** rider name, rating, vehicle type/colour/**plate**, ETA, pickup point (if Plan WALK, show the walking line and distance), fare estimate; **OTP shown prominently**.
+   - **Live tracking:** map with rider marker moving in real time, route line, ETA, **SOS button always visible**, cancel (before pickup).
+   - **Complete:** fare breakdown, "Pay your rider directly", **rating** screen.
+5. **Rider:**
+   - **Become-a-rider** (above).
+   - **Offer creation:** start (current location default) and end (search/pin), **route preview polyline on the map** with distance/ETA (`/routes/preview`), seats (bike fixed 1, car 1-4), **max detour slider** (0-3 km, default 1 km), passenger preferences, depart now (or within the next 2 hours).
+   - **Accepting rides toggle** (prominent). ON: activates the offer, starts location reporting, keeps the screen awake. OFF: deactivates and withdraws pending proposals.
+   - **Recommendations list:** live, ranked, each card showing passenger name/rating, pickup → drop labels, walk distances, detour, fare share, ETA to pickup, a **decision countdown**, and the expandable **"Why this match?"** panel listing the engine's checks (direction ✓ with the seq numbers, seats ✓, detour ✓ with plan, time ✓). **Accept / Reject**.
+   - **Navigate to pickup:** map with route to the pickup, passenger point, live ETA, button **"Open in Google Maps"** (universal link `https://www.google.com/maps/dir/?api=1&destination=<lat>,<lng>&travelmode=driving`; no key needed), "I've arrived".
+   - **OTP entry**, **in-ride** (map, ordered stop list, next stop, SOS), **Complete** per passenger, rating, then back to the recommendations list or "End offer".
+6. **Wallet & history:** **Total Spent** (sum of final fares as passenger), past rides list (date, route labels, role, fare, rating), ride **receipt** (fuel-cost split breakdown). Riders also see "cost recovered" (their recorded received shares). State clearly that payments happen outside the app.
+
+### 13.4 Maps
+- `react-native-maps` + `UrlTile` with `EXPO_PUBLIC_TILE_URL` (default `https://tile.openstreetmap.org/{z}/{x}/{y}.png`), `maximumZ=19`, tile caching where supported.
+- Hide the platform base map: Android `mapType="none"`; iOS use `UrlTile` with `shouldReplaceMapContent`. Both behaviours must work in Expo Go without a development build.
+- Show **"© OpenStreetMap contributors"** on every map. Note in README that the public OSM tile server has a usage policy (light, personal/pilot use); the tile URL is configurable for another provider.
+- Markers: rider (green), passenger (white with ring), pickup/drop pins; polylines for route and walking leg; the search radius circle on the request screen optionally.
+
+### 13.5 Location
+- `expo-location`: request foreground permission with a clear rationale; `watchPositionAsync` with high accuracy during rides and balanced accuracy otherwise; send updates over the socket at the rates in 8.3.
+- Keep awake (`expo-keep-awake`) while an offer is ACTIVE or a ride is in progress. **Background location is not assumed to work in Expo Go**: try it only if it works there; otherwise use foreground + keep-awake and tell the user in-app ("Keep Campus Pool open while accepting rides").
+- Handle denied permission, GPS off, poor accuracy (show warning when accuracy > 50 m), and reconnects (buffer the last few points).
+
+### 13.6 State
+- **TanStack Query** for all server data (queries, mutations, optimistic cancel, refetch on socket events). **Zustand** for auth tokens (mirrored to SecureStore), role mode, and the active ride/offer/request ids.
+- A single socket manager: connect after login, join rooms based on active ids, invalidate relevant queries on events.
+
+### 13.7 Push notifications (Expo Push, free) and the Expo Go caveat
+Registration and handling use `expo-notifications`, with the backend `push/register` endpoint and a small `sendPush()` helper that calls the Expo Push service. **Known limitation:** in recent Expo SDKs, **remote push notifications are not supported in Expo Go on Android** (a development build is required). Therefore:
+1. Push is never a dependency of any flow. Real-time events over the socket plus **in-app banners and local notifications** are the primary channel; push is a progressive enhancement that is feature-detected and fails silently.
+2. The app targets Expo Go only; supporting push on Android would require a development build and is out of scope unless the owner decides otherwise.
+3. The actual behaviour for the installed SDK is documented in the README.
+
+### 13.8 Forms and validation
+All forms use `react-hook-form` with `@hookform/resolvers/zod` and the **same Zod schemas from `packages/shared`** as the API. Show field errors inline, disable submit while pending, handle server error codes with friendly messages.
+
+### 13.9 Quality bar
+Loading/empty/error states on every screen; offline/connection banner; no crashes on permission denial; accessible touch targets (≥ 44 px) and labels; works on small Android screens and iOS.
+
+---
+
+## 14. Admin Web Console (small, functional)
+
+Vite + React + TypeScript SPA, built and served by the API under `/admin`. Login with the seeded admin (credentials from env). Pages:
+
+1. **Verification queue:** table of `PENDING` vehicles (user, college email, vehicle type, **registration number**, make/model, colour, seats, optional photo, submitted time). Detail drawer with duplicate checks (same plate on another account, same phone). **Approve / Reject** (reason required). Decisions are audited and pushed to the user in real time.
+2. **Users:** search by name/email/phone/plate; profile with verification state, vehicles, ride history, ratings, incidents/tickets; actions: **suspend, restore, ban, force re-verify** (reason required, written to `audit_log`; ban requires confirmation).
+3. **Live ride map:** Leaflet + OSM tiles showing **active offers** (rider markers), **rides in progress** (rider + passenger markers, planned route line), **open SOS incidents** (flashing marker), updated from `admin:live` with an initial snapshot from `/admin/live`. Click a ride for a side panel (status, parties, ETA, timeline, last location age).
+4. **SOS / incidents:** list with state; acknowledge, add notes, resolve; shows live location and a link to the ride timeline.
+5. **Support:** ticket inbox (category, state, user, ride), thread view, reply, change state; **ride timeline** viewer (request → proposals → accept → OTP → locations → complete) for investigating disputes.
+6. **Config & audit:** edit matching/fare parameters (validated, versioned), view the audit log.
+
+Keep the UI plain and fast (tables, forms, one map). No design system required.
+
+---
+
+## 15. Testing
+
+**Vitest unit tests (required):**
+- `packages/shared`: geo helpers (haversine, projection, cell keys, bounding-box → cell range), **fare** (all cases in Section 9), route densification (spacing, first/last node, cumulative distance/time).
+- **Matching engine** using the in-memory `IndexStore` and a fake `RoutingProvider`: intersection (both sets non-empty, same offer), closest-node selection, direction check pass/fail (including relaxed pairs), seats, time margin edge cases (±15 min boundaries), plan WALK vs DRIVE choice, detour limit, ranking by average distance, tie-breaks, progress filtering (rider already passed the pickup), widening levels, reason codes. Include the worked example from 7.13.
+- State machines: legal and illegal transitions for request, proposal, offer, ride.
+- Atomic claim: two concurrent accepts for the same request → exactly one succeeds (needs a test database).
+
+**API tests (Fastify `inject` against a test PostGIS database):** OTP flow with rate limits and expiry; token refresh rotation and reuse detection; authorization (user vs admin vs other user's resources); full happy path **auth → verify → vehicle approved → offer active → request → proposal → accept → arrive → OTP start → complete → fare → rating**; cancellation paths; SOS creates an incident and emits to `admin:live`; admin decisions are audited.
+
+**Realtime test:** socket clients for rider, passenger and admin; assert the event sequence for the happy path.
+
+**Test-only location feed:** tests may feed points along a route returned by the real routing engine through the same socket events a phone uses. This helper lives under `test/` only and must never ship in the app.
+
+CI-style scripts: `npm run lint && npm run typecheck && npm test` must pass.
+
+---
+
+## 16. Seeding (`prisma/seed.ts`; allowed data only)
+
+- **Campus places:** loaded from `seed/places.json` (name, category, lat, lng). The file ships with placeholder entries and a README note on replacing them with the campus's real gates, hostels, library, departments, canteen and nearby metro/bus stops. Coordinates of a real college are not invented.
+- **Test admin:** created from `ADMIN_SEED_EMAIL` / `ADMIN_SEED_PASSWORD` (fail with a clear message if missing; never a default password in code).
+- **Demo users:** a few users on the allowed college domain (flagged `is_demo`), including one with an **approved** vehicle (bike) and one with a **pending** vehicle, so the verification queue can be exercised. They sign in through the normal OTP flow (OTP printed to the server console).
+- **Not allowed:** seeded offers, requests, proposals, rides, ratings, or location points.
+
+---
+
+## 17. Known Limitations (documented in the README)
+
+- Phone OTP and email are development-grade (console and Ethereal); real SMS/email delivery is a future enhancement.
+- ID card capture is UI-only; no scanning, storage, or licence verification yet.
+- No live traffic; ETAs use road-network free-flow speeds.
+- No real payments; fares are recorded only.
+- Background location depends on Expo Go support; foreground + keep-awake is the fallback. Remote push on Android Expo Go may be unavailable (13.7).
+- Public OSM tile and Nominatim services have usage policies; fine for a pilot, swap providers for heavier use.
+- Seat capacity uses a simple counter, not interval-based reuse after drop-offs.
+- Single-college, single-city configuration; no multi-region partitioning.
