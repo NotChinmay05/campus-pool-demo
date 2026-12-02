@@ -1,12 +1,15 @@
 #!/usr/bin/env node
 /**
- * Downloads an OpenStreetMap extract and prepares it for OSRM (car + optional foot).
+ * Downloads or copies an OpenStreetMap extract and prepares it for OSRM
+ * (car + optional foot).
  *
  * Usage:
  *   npm run routing:prepare
  *   npm run routing:prepare -- --force
  *
- * Required env (in the repo-root .env): OSM_EXTRACT_URL.
+ * Required env (in the repo-root .env): OSM_EXTRACT_URL. It may be an
+ * http(s) URL, a file:// URL, or an absolute local path, and may point to
+ * either an .osm.pbf extract or an .osm XML extract.
  * Optional: SERVICE_BBOX="minLng,minLat,maxLng,maxLat" to cut a smaller extract
  * (requires the `osmium` command on PATH; otherwise the full extract is used).
  */
@@ -59,10 +62,13 @@ function dockerOsrm(args) {
 
 async function download(url, destination) {
   if (url.startsWith('file://')) {
-    copyFileSync(fileURLToPath(url), destination);
+    const filePath = fileURLToPath(url);
+    if (!existsSync(filePath)) fail(`local extract not found: ${filePath}`);
+    copyFileSync(filePath, destination);
     return;
   }
-  if (existsSync(url) && isAbsolute(url)) {
+  if (isAbsolute(url)) {
+    if (!existsSync(url)) fail(`local extract not found: ${url}`);
     copyFileSync(url, destination);
     return;
   }
@@ -92,6 +98,29 @@ async function download(url, destination) {
   process.stdout.write('\n');
 }
 
+function pathForUrl(url) {
+  if (url.startsWith('http://') || url.startsWith('https://')) {
+    return new URL(url).pathname;
+  }
+  if (url.startsWith('file://')) return fileURLToPath(url);
+  return url;
+}
+
+/**
+ * OSRM accepts both PBF and OSM XML inputs, but the file extension must match
+ * the content. Returns the suffix to use for the local working copy.
+ */
+function detectSourceFormat(url) {
+  const lower = pathForUrl(url).toLowerCase();
+  if (lower.endsWith('.osm.pbf') || lower.endsWith('.pbf')) {
+    return { suffix: '.osm.pbf', label: 'PBF' };
+  }
+  if (lower.endsWith('.osm')) {
+    return { suffix: '.osm', label: 'OSM XML' };
+  }
+  fail(`OSM_EXTRACT_URL must point to a .osm.pbf or .osm file (got ${url}).`);
+}
+
 function cutWithOsmium(input, output) {
   if (!bbox) return input;
   const probe = spawnSync('osmium', ['--version'], { stdio: 'ignore' });
@@ -107,15 +136,16 @@ function cutWithOsmium(input, output) {
   return output;
 }
 
-function prepare(label, sourcePbf, outputBase, profile) {
+function prepare(label, source, outputBase, profile) {
   const osrmMarker = join(routingDir, `${outputBase}.osrm`);
   if (existsSync(osrmMarker) && !force) {
     console.log(`\n${label}: ${outputBase}.osrm already exists, skipping (use --force to rebuild).`);
     return;
   }
-  const pbf = join(routingDir, `${outputBase}.osm.pbf`);
-  copyFileSync(sourcePbf, pbf);
-  dockerOsrm(['osrm-extract', '-p', profile, `/data/${outputBase}.osm.pbf`]);
+  const format = detectSourceFormat(source);
+  const fileName = `${outputBase}${format.suffix}`;
+  copyFileSync(source, join(routingDir, fileName));
+  dockerOsrm(['osrm-extract', '-p', profile, `/data/${fileName}`]);
   dockerOsrm(['osrm-partition', `/data/${outputBase}.osrm`]);
   dockerOsrm(['osrm-customize', `/data/${outputBase}.osrm`]);
   console.log(`${label}: ready (${outputBase}.osrm).`);
@@ -139,21 +169,22 @@ try {
   );
 }
 
-const sourcePbf = join(routingDir, 'source.osm.pbf');
-if (!existsSync(sourcePbf) || force) {
-  await download(sourceUrl, sourcePbf);
+const format = detectSourceFormat(sourceUrl);
+const source = join(routingDir, `source${format.suffix}`);
+if (!existsSync(source) || force) {
+  await download(sourceUrl, source);
 } else {
-  console.log('Using existing routing/source.osm.pbf (use --force to download again).');
+  console.log(`Using existing routing/source${format.suffix} (use --force to copy/download again).`);
 }
 
-const sizeMb = statSync(sourcePbf).size / 1024 / 1024;
-if (sizeMb < 0.001) fail('downloaded extract is empty');
+const sizeMb = statSync(source).size / 1024 / 1024;
+if (sizeMb < 0.001) fail('extract is empty');
 
-const carSource = cutWithOsmium(sourcePbf, join(routingDir, 'source-car.osm.pbf'));
+const carSource = cutWithOsmium(source, join(routingDir, 'source-car.osm.pbf'));
 prepare('Car routing', carSource, 'data', '/opt/car.lua');
 
 if (wantFoot) {
-  const footSource = cutWithOsmium(sourcePbf, join(routingDir, 'source-foot.osm.pbf'));
+  const footSource = cutWithOsmium(source, join(routingDir, 'source-foot.osm.pbf'));
   prepare('Foot routing', footSource, 'data-foot', '/opt/foot.lua');
 }
 

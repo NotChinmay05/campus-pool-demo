@@ -15,6 +15,11 @@ uploads/
 routing/*
 !routing/.gitkeep
 
+# Local OSM extracts (download or export them yourself; never commit them)
+*.osm
+*.osm.pbf
+*.osm.bz2
+
 # Expo / React Native
 .expo/
 .expo-shared/

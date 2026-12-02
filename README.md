@@ -53,7 +53,7 @@ Edit `.env` before continuing:
 | `ALLOWED_EMAIL_DOMAINS` | Your college email domain(s), comma-separated |
 | `ADMIN_SEED_EMAIL`, `ADMIN_SEED_PASSWORD` | The admin account to create in Phase 1 (`gen:secrets` makes a random password and prints it) |
 | `CAMPUS_CENTER_LAT`, `CAMPUS_CENTER_LNG` | Your college's coordinates (used by the cell projection and the OSRM health check) |
-| `OSM_EXTRACT_URL` | URL of an `.osm.pbf` extract covering your city |
+| `OSM_EXTRACT_URL` | URL or absolute local path of an `.osm.pbf` or `.osm` extract covering your city |
 | `SERVICE_BBOX` | Optional `minLng,minLat,maxLng,maxLat` box to cut the extract down |
 | `EXPO_PUBLIC_API_URL` | `http://<laptop-LAN-IP>:3000` (not `localhost` — the phone must reach the laptop) |
 
@@ -95,14 +95,22 @@ the admin shell show exactly this result.
 
 ### Routing data
 
-`npm run routing:prepare` expects `OSM_EXTRACT_URL` to point at a `.osm.pbf` file. Geofabrik
-publishes free regional extracts. Example only — replace it with the region that contains your
-college:
+`npm run routing:prepare` accepts either an `.osm.pbf` file or an `.osm` XML file.
+`OSM_EXTRACT_URL` may be an http(s) URL, a `file://` URL, or an absolute local path
+(for example a small extract you exported from [overpass-turbo](https://overpass-turbo.eu/)
+and saved as `map.osm`). Geofabrik publishes free regional `.osm.pbf` extracts. Example only —
+replace it with the extract that contains your college:
 
 ```dotenv
+# Remote PBF
 OSM_EXTRACT_URL=https://download.geofabrik.de/asia/india/karnataka-latest.osm.pbf
+# Or a local export (absolute path)
+# OSM_EXTRACT_URL=/absolute/path/to/map.osm
 SERVICE_BBOX=77.45,12.85,77.55,12.95
 ```
+
+OSM extracts are large and must stay out of git; `.gitignore` already excludes `*.osm`,
+`*.osm.pbf` and `*.osm.bz2`.
 
 A full state extract is large (hundreds of MB) and slow to prepare. Cutting a small box around the
 campus is strongly recommended: install [`osmium-tool`](https://osmcode.org/osmium-tool/) so the
