@@ -80,10 +80,10 @@ Record every decision the owner approved, with the date. Agents must not deviate
 - [x] Fastify app (TypeScript, ESM) with pino logging and request ids; `GET /health` reporting API, database and routing-engine status
 - [x] Prisma set up; first migration enables PostGIS
 - [x] `packages/shared`: haversine, local projection, cell key, bounding-box → cell range (with unit tests)
-- [ ] Expo app (latest stable SDK, TypeScript, Expo Router) with `theme.ts`
-- [ ] Map screen: `react-native-maps` + OSM `UrlTile` + "© OpenStreetMap contributors"; Android `mapType="none"` and iOS `shouldReplaceMapContent` confirmed working in Expo Go
-- [ ] Foreground location permission flow and live location dot (`expo-location`)
-- [ ] API client using `EXPO_PUBLIC_API_URL`; status chip showing the real `/health` result
+- [x] Expo app (latest stable SDK, TypeScript, Expo Router) with `theme.ts`
+- [x] Map screen: `react-native-maps` + OSM `UrlTile` + "© OpenStreetMap contributors"; Android `mapType="none"` and iOS `shouldReplaceMapContent` confirmed working in Expo Go
+- [x] Foreground location permission flow and live location dot (`expo-location`)
+- [x] API client using `EXPO_PUBLIC_API_URL`; status chip showing the real `/health` result
 - [ ] Admin console shell built with Vite and served at `/admin`
 - [x] Tests: health endpoint, env validation, geo helpers
 - [x] README: setup from scratch, running on real phones, troubleshooting

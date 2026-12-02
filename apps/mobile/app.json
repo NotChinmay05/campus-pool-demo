@@ -1,0 +1,33 @@
+{
+  "expo": {
+    "name": "Campus Pool",
+    "slug": "campus-pool",
+    "version": "0.1.0",
+    "orientation": "portrait",
+    "scheme": "campuspools",
+    "userInterfaceStyle": "light",
+    "newArchEnabled": true,
+    "ios": {
+      "supportsTablet": true,
+      "infoPlist": {
+        "NSLocationWhenInUseUsageDescription": "Campus Pool shows your live position on the map and uses it to match rides along your route."
+      }
+    },
+    "android": {
+      "permissions": ["ACCESS_COARSE_LOCATION", "ACCESS_FINE_LOCATION"],
+      "edgeToEdgeEnabled": true
+    },
+    "plugins": [
+      "expo-router",
+      [
+        "expo-location",
+        {
+          "locationWhenInUsePermission": "Campus Pool shows your live position on the map and uses it to match rides along your route."
+        }
+      ]
+    ],
+    "experiments": {
+      "typedRoutes": true
+    }
+  }
+}
