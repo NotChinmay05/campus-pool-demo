@@ -9,6 +9,7 @@ export default defineConfig({
     port: 5173,
     proxy: {
       '/health': 'http://localhost:3000',
+      '/v1': 'http://localhost:3000',
     },
   },
 });

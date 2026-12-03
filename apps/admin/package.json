@@ -10,6 +10,7 @@
     "typecheck": "tsc --noEmit"
   },
   "dependencies": {
+    "@campus-pool/shared": "0.0.0",
     "react": "19.3.1",
     "react-dom": "19.3.1"
   },
