@@ -1,4 +1,5 @@
 import { useQuery } from '@tanstack/react-query';
+import { Directory, Paths } from 'expo-file-system';
 import * as Location from 'expo-location';
 import { useEffect, useRef, useState } from 'react';
 import {
@@ -20,6 +21,16 @@ import { theme } from '../src/theme';
 const TILE_URL =
   process.env.EXPO_PUBLIC_TILE_URL?.trim() ||
   'https://tile.openstreetmap.org/{z}/{x}/{y}.png';
+
+const tileCacheDir = new Directory(Paths.cache, 'map-tiles');
+
+// Ensure the directory exists before react-native-maps writes to it
+if (!tileCacheDir.exists) {
+  tileCacheDir.create({ intermediates: true });
+}
+
+// Strip 'file://' for native react-native-maps compatibility
+const TILE_CACHE_DIR = tileCacheDir.uri.replace('file://', '');
 
 // Initial camera only. The marker never renders without a real GPS fix; the
 // camera animates to the phone's position as soon as one arrives.
@@ -209,7 +220,13 @@ export default function MapHomeScreen() {
         toolbarEnabled={false}
         rotateEnabled={false}
       >
-        <UrlTile urlTemplate={TILE_URL} maximumZ={19} shouldReplaceMapContent />
+        <UrlTile
+          urlTemplate={TILE_URL}
+          maximumZ={19}
+          shouldReplaceMapContent
+          tileCachePath={TILE_CACHE_DIR}
+          tileCacheMaxAge={60 * 60 * 24 * 7}
+        />
         {coords ? (
           <Marker
             coordinate={{ latitude: coords.latitude, longitude: coords.longitude }}
