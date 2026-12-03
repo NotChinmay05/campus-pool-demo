@@ -39,15 +39,14 @@ This file is the **single source of progress** for the build. Any coding agent (
 > Agents switch between tools and models. This section is how the next agent knows where things stand. Keep it short, factual and current. Overwrite it each session; keep the log below for history.
 
 - **Current phase:** Phase 0 — Walking skeleton
-- **Current item:** Gate reached. Every Phase 0 item is ticked; **Built** and **Checks pass** are ticked. Waiting for the owner's real-phone verification before **Owner verified** and merge/tag.
-- **Last commit:** `0b985ab` feat(mobile): add Expo OSM map with live GPS and health chip (the docs/handoff commit follows it)
+- **Current item:** Gate reached. Every Phase 0 item is ticked; **Built** and **Checks pass** are ticked. Owner verification found blocked OSM tiles; a temporary tile cache (D1) and a root-`.env` loader for Expo are committed. Waiting for the owner to re-check on the phone before **Owner verified** and merge/tag.
+- **Last commit:** `13e9974` fix(mobile): load repo .env when starting Expo (this docs/handoff commit follows it)
 - **Branch:** `mobile-app-prototype` (owner instructed all work to stay on this branch; `main` untouched)
-- **State of the repo:** builds. `npm run lint`, `npm run typecheck` and `npm test` pass (20 tests: 10 shared geo, 10 API health/env). Admin builds and is served at `/admin`. PostGIS migration applied. OSRM was verified end-to-end with a temporary Monaco extract, then that data was removed; `routing/` is empty except `.gitkeep`. `.env` is local, gitignored, and currently points `EXPO_PUBLIC_API_URL` at `192.168.0.114`.
-- **Waiting on owner:** Phase 0 verification on a real phone, plus the real `CAMPUS_CENTER_LAT/LNG`, `OSM_EXTRACT_URL` (and optional `SERVICE_BBOX`). Without those routing correctly reports `down`.
+- **State of the repo:** builds. `npm run lint`, `npm run typecheck` and `npm test` pass (20 tests: 10 shared geo, 10 API health/env). Admin builds and is served at `/admin`. PostGIS migration applied. OSRM was prepared from the owner's real campus `map.osm`; `/health` reported database and routing `ok` at `12.941083, 77.566749`. The mobile map caches public OSM tiles for 7 days (temporary, D1). `npm run dev:mobile` now loads the repo-root `.env`, so `EXPO_PUBLIC_API_URL` reaches the bundle.
+- **Waiting on owner:** re-run Phase 0 verification on a real phone after restarting Expo: tiles must load (no "Access blocked") and the chip must show connected with routing OK.
 - **Known issues / blockers:**
   - Real-device Expo Go behaviour (OSM base-layer hiding, live GPS dot) is implemented and bundles, but could not be tested here — no phone attached.
-  - The repo ships a placeholder campus centre (`12.901, 77.501`, from the HTML prototype). Routing stays `down` until an extract covering the configured centre is prepared.
-  - Public OSM tiles/Nominatim usage policies apply; fine for a pilot.
+  - **D1:** public OSM tiles are only a development/small-demo workaround; replace the source before a real student pilot (Phase 11 item, owner approval required).
   - `npm audit` still reports dev-dependency advisories; scheduled for Phase 11 hardening.
 - **How to run right now:**
   ```bash
@@ -59,13 +58,14 @@ This file is the **single source of progress** for the build. Any coding agent (
   npm run db:seed
   npm run build:admin
   npm run dev:api              # http://localhost:3000/health, /admin/
-  npm run dev:mobile           # scan the QR in Expo Go
+  npm run dev:mobile           # loads the repo-root .env; scan the QR in Expo Go
   ```
 
 ### Session log (newest first)
 
 | Date | Tool / model | What was done | Result |
 |---|---|---|---|
+| 2026-12-03 | opencode / DeepSeek V4.1 Flash Free | Investigated owner-reported Phase 0 issues: added a temporary 7-day OSM tile cache (D1), made `npm run dev:mobile` load the repo-root `.env`, documented the deferred tile-source change and the root-`.env` rule. | lint/typecheck green; Expo bundle verified to contain `EXPO_PUBLIC_API_URL`; awaiting owner re-verification, no gate boxes ticked |
 | 2026-12-02 | opencode / DeepSeek V4.1 Flash Free | Built Phase 0: npm workspaces, root lint/typecheck/test, PostGIS + OSRM compose, env validation and secret generation, routing prep script, Fastify `/health`, Prisma/PostGIS migration, shared geo helpers with tests, Expo map + live GPS + status chip, admin shell at `/admin`, README. | All Phase 0 items ticked, Built and Checks pass ticked; lint/typecheck/test green; awaiting owner device verification |
 
 ### Decisions log (deviations from APP.md or choices it leaves open)
@@ -75,11 +75,29 @@ Record every decision the owner approved, with the date. Agents must not deviate
 | Date | Decision | Reason | Approved by |
 |---|---|---|---|
 | 2026-12-02 | Work on `mobile-app-prototype` instead of per-phase branches; do not touch `main` or push | Owner's explicit chat instruction | Owner (chat instruction, 2026-12-02) |
+| 2026-12-03 | Ship the temporary 7-day OSM tile cache on public raster tiles for now; replace the tile source before a real student pilot per D1 (hosted free-tier or self-hosted from the OSRM extract, owner approval required, switchable through `EXPO_PUBLIC_TILE_URL`) | `UrlTile`'s default User-Agent is blocked by `tile.openstreetmap.org`; avoids a tile-provider change or dev build during Phase 0 verification | Owner (chat instruction, 2026-12-03) |
 
 ### Questions for the owner
 
-- **Campus configuration for Phase 0 routing:** which city/extract covers your college? Set `CAMPUS_CENTER_LAT`, `CAMPUS_CENTER_LNG`, `OSM_EXTRACT_URL` and (recommended) `SERVICE_BBOX` in `.env`, then run `npm run routing:prepare`. The repo currently carries the prototype's placeholder centre (`12.901, 77.501`).
-- **Real-device check:** Phase 0 needs you to confirm that OSM tiles replace the platform base map on Android (`mapType="none"`) and iOS (`shouldReplaceMapContent`) in Expo Go.
+- ~~**Campus configuration for Phase 0 routing:** which city/extract covers your college?~~ Answered 2026-12-02: campus centre `12.941083, 77.566749`, local `map.osm` extract; routing prepared and `/health` reports `ok`.
+- **Real-device re-check:** restart Expo with `npm run dev:mobile`, then confirm that tiles load without "Access blocked" and the chip shows connected with routing OK.
+- **D1 (later, before a real student pilot):** choose a hosted free-tier raster provider or self-hosted raster tiles from the OSRM extract. Both need owner approval; no change is being made now.
+
+---
+
+## Deferred changes (revisit later)
+
+- **D1: OSM tile access blocked / public tile server.** After Phase 0, `react-native-maps`' `UrlTile`
+  sent a default User-Agent that `tile.openstreetmap.org` blocks, so every tile showed
+  "Access blocked". OSM's tile policy also allows blocking heavy or live-tracking use without
+  notice, has no SLA, and forbids prefetch/offline use. **Temporary fix (2026-12-03):** cache tiles
+  for 7 days in the app cache directory (`expo-file-system`) with `tileCachePath` /
+  `tileCacheMaxAge`; attribution stays visible and there is no prefetch. This is only a mitigation
+  for development and small demos with about 3-5 phones. **Later change (before a real student
+  pilot):** replace the tile source with either a hosted free-tier raster provider or self-hosted
+  raster tiles generated from the OSRM extract. The owner must approve the extra service; stay on
+  raster tiles and keep the source switchable through `EXPO_PUBLIC_TILE_URL`. Tracked as a Phase 11
+  item.
 
 ---
 
@@ -450,6 +468,7 @@ Record every decision the owner approved, with the date. Agents must not deviate
 - [ ] Security review: rate limits, authorization on every route, no secrets in repo, dependency audit
 - [ ] Test-only engine benchmark (7.14) with results recorded in the README
 - [ ] README complete: setup from scratch, routing data for the college's city, running on phones, test commands, algorithm overview, configuration reference, limitations (Section 17)
+- [ ] Replace the temporary OSM tile workaround (D1)
 - [ ] Final `lint`, `typecheck` and full test run green on a clean checkout
 
 **Real-device acceptance checklist.** Two real phones in Expo Go plus the admin console on the laptop. The **owner ticks each line** after seeing it work:

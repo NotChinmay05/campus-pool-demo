@@ -187,8 +187,10 @@ Versions are pinned. Expo packages are aligned with Expo SDK 58 so the app stays
 
 ## Honest limitations (Phase 0)
 
-- Public OSM tiles and (later) Nominatim have usage policies; fine for a small pilot, swap the tile
-  URL/provider for heavier use. `EXPO_PUBLIC_TILE_URL` is configurable.
+- Public OSM tiles are fetched through a 7-day app cache and are for development and small demos
+  only (about 3-5 phones), not a real student pilot. Public OSM/Nominatim usage policies apply;
+  replace the tile source before a pilot (D1 in `TASKS.md`). `EXPO_PUBLIC_TILE_URL` keeps the
+  raster source switchable.
 - ETAs will use free-flow road speeds; there is no live traffic.
 - Phone and email OTP (from Phase 1) are development-grade: codes appear in the server console /
   Ethereal, not by real SMS.
