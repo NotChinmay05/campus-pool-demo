@@ -10,9 +10,9 @@ offers are densified into route nodes, stored in an inverted index, and requests
 intersection, closest nodes, direction, matching conditions and ranking. The full specification is
 in [`APP.md`](./APP.md); progress is tracked in [`TASKS.md`](./TASKS.md).
 
-## Current status: Phase 0 (walking skeleton)
+## Current status: Phase 1 (verified college identity)
 
-This phase gives you a working skeleton:
+Phase 0 gave you the working skeleton; Phase 1 adds accounts:
 
 - npm-workspaces monorepo (`apps/api`, `apps/admin`, `apps/mobile`, `packages/shared`).
 - Fastify API with pino logs and request ids; `GET /health` reports the real API, PostGIS and OSRM
@@ -20,12 +20,37 @@ This phase gives you a working skeleton:
 - PostgreSQL 16 + PostGIS and OSRM in Docker.
 - Expo app showing an OpenStreetMap map, your **real GPS position**, and a status chip fed by
   `GET /health`.
-- Admin console shell at `/admin` with the same live health checks.
-- Shared pure helpers for haversine distance, local projection, cell keys and bounding-box → cell
-  ranges, with unit tests.
+- **Sign in with a college email OTP, add a phone number with an OTP, stay signed in across
+  restarts, and edit your profile.**
+- **Admin console login with a read-only list of verified users.**
+- Shared Zod contracts for auth/profile, and pure geo helpers, with unit tests.
 
-Later phases add authentication, place search, vehicles, offers, the matching engine, rides, SOS,
-ratings, support and hardening. No future screen or control is shown before it works.
+Later phases add place search, vehicles, offers, the matching engine, rides, SOS, ratings, support
+and hardening. No future screen or control is shown before it works.
+
+## Signing in (Phase 1)
+
+1. Enter a college email address (it must end with one of `ALLOWED_EMAIL_DOMAINS`).
+2. The API creates a six-digit code, valid for 10 minutes with five attempts and a 30-second resend
+   cooldown. In development the code is printed in the **API console** as
+   `[auth] Email OTP for you@your-college.edu: 123456`. Set `DEV_OTP_ECHO=true` to also return the
+   code in the JSON response (useful for automated tests only).
+3. Verify the email code, then add a phone number. There is no SMS provider, so the phone code is
+   also printed in the API console as `[auth] Phone OTP for +91…: 123456`. The phone screen shows a
+   "development mode" notice.
+4. After both verifications the app stores the session in `expo-secure-store`. Access tokens last
+   15 minutes; the app silently refreshes them with a rotated refresh token, so closing and
+   reopening the app keeps you signed in.
+5. The profile screen can change your name, gender (optional) and department.
+
+The admin console (`/admin`) uses the seeded administrator from `ADMIN_SEED_EMAIL` /
+`ADMIN_SEED_PASSWORD`. Admin tokens carry a separate audience and last 8 hours; student tokens
+cannot open admin routes. The users table is read-only and never returns passwords or refresh
+tokens.
+
+Seeded accounts: the test admin plus two demo students on the first allowed domain,
+`demo.passenger@<domain>` and `demo.rider@<domain>`. Seeds contain no offers, requests, rides,
+ratings or location points.
 
 The original zero-dependency HTML prototype (`index.html`, `app.html`, `demo.html`, `css/`, `js/`)
 is kept in the repository as the design reference for APP.md 13.1.
@@ -51,7 +76,10 @@ Edit `.env` before continuing:
 | Variable | What to put |
 |---|---|
 | `ALLOWED_EMAIL_DOMAINS` | Your college email domain(s), comma-separated |
-| `ADMIN_SEED_EMAIL`, `ADMIN_SEED_PASSWORD` | The admin account to create in Phase 1 (`gen:secrets` makes a random password and prints it) |
+| `ADMIN_SEED_EMAIL`, `ADMIN_SEED_PASSWORD` | The admin account created by `npm run db:seed` (`gen:secrets` makes a random password and prints it) |
+| `JWT_ACCESS_SECRET` | Signing key for access tokens and key for OTP hashes; generate with `npm run gen:secrets` |
+| `JWT_REFRESH_SECRET` | Separate key used to hash refresh tokens; generate with `npm run gen:secrets` |
+| `DEV_OTP_ECHO` | Leave `false` in normal use; `true` returns OTP codes in API responses (tests only) |
 | `CAMPUS_CENTER_LAT`, `CAMPUS_CENTER_LNG` | Your college's coordinates (used by the cell projection and the OSRM health check) |
 | `OSM_EXTRACT_URL` | URL or absolute local path of an `.osm.pbf` or `.osm` extract covering your city |
 | `SERVICE_BBOX` | Optional `minLng,minLat,maxLng,maxLat` box to cut the extract down |
@@ -63,7 +91,7 @@ Then:
 npm run db:up            # PostGIS + OSRM containers
 npm run db:migrate       # enables PostGIS
 npm run routing:prepare  # downloads the extract and prepares OSRM (car, optional foot)
-npm run db:seed          # Phase 0: checks the database connection
+npm run db:seed          # seeds the admin, demo students and campus places
 ```
 
 Start the API and the admin console:
@@ -157,7 +185,7 @@ The app runs in **Expo Go**: no development build and no native module outside E
 | `npm run gen:secrets` | Write a gitignored `.env` with random secrets |
 | `npm run lint` | ESLint over the monorepo |
 | `npm run typecheck` | TypeScript in every workspace |
-| `npm test` | Vitest suites (shared geo helpers, API health/env) |
+| `npm test` | Vitest suites (shared schemas/geo, API health/env, auth) |
 
 ## Repository layout
 
@@ -176,10 +204,18 @@ docker-compose  PostGIS 16 + OSRM (optional foot profile)
 |---|---|
 | `@fastify/cors` | Origin allowlist for the admin and Expo web clients |
 | `@fastify/static` | Serve the built admin console at `/admin` |
+| `@fastify/jwt` | Sign and verify user and admin access tokens |
+| `@fastify/rate-limit` | Throttle OTP and login endpoints per IP |
+| `@fastify/type-provider-zod`, `@fastify/swagger`, `openapi-types` | Zod-typed routes and the OpenAPI surface |
 | `@prisma/client`, `prisma` | Database access and migrations |
+| `bcryptjs` | Hash the seeded admin password |
+| `nodemailer` | Email OTP delivery (Ethereal in development, console preview) |
 | `dotenv` | Load the repo-root `.env` in the API and scripts |
-| `zod` | Shared request/response validation (geo/health now, auth later) |
+| `zod` | Shared request/response validation (geo, health, auth, profile) |
 | `@tanstack/react-query` | Server state and polling for the health chip |
+| `react-hook-form`, `@hookform/resolvers` | Zod-validated auth and profile forms |
+| `zustand` | Small client-side auth state |
+| `expo-secure-store` | Store access and refresh tokens on the device |
 | `react-native-maps`, `expo-location` | Real OSM map and foreground GPS |
 | `expo-file-system` | Cache background map tiles locally (temporary tile workaround, D1) |
 | `expo-router` runtime packages (`expo-constants`, `expo-linking`, `react-native-gesture-handler`, `react-native-reanimated`, `react-native-worklets`) | Navigation runtime, pinned by `npx expo install` for Expo Go |
@@ -187,15 +223,18 @@ docker-compose  PostGIS 16 + OSRM (optional foot profile)
 
 Versions are pinned. Expo packages are aligned with Expo SDK 58 so the app stays in Expo Go.
 
-## Honest limitations (Phase 0)
+## Honest limitations (Phase 1)
 
 - Public OSM tiles are fetched through a 7-day app cache and are for development and small demos
   only (about 3-5 phones), not a real student pilot. Public OSM/Nominatim usage policies apply;
   replace the tile source before a pilot (D1 in `TASKS.md`). `EXPO_PUBLIC_TILE_URL` keeps the
   raster source switchable.
 - ETAs will use free-flow road speeds; there is no live traffic.
-- Phone and email OTP (from Phase 1) are development-grade: codes appear in the server console /
-  Ethereal, not by real SMS.
+- Phone and email OTP are **development-grade**: email uses Nodemailer/Ethereal and phone codes have
+  no SMS provider, so both codes appear in the API console. No real message is sent. Set
+  `DEV_OTP_ECHO=false` in normal use so codes are not returned by the API.
+- Admin sessions last 8 hours and are stored in the browser's `localStorage`; there is no admin
+  password reset or multi-factor step yet.
 - No real payments are moved; fares are recorded only (from Phase 5/6).
 - Background location and Android remote push are limited in Expo Go; foreground + keep-awake is
   the fallback. Push is never required for a flow.
@@ -212,5 +251,8 @@ Versions are pinned. Expo packages are aligned with Expo SDK 58 so the app stays
 | Location dot missing | Allow location in the app, enable phone GPS, step outdoors; the app shows accuracy and an actionable error |
 | `Invalid environment` on API start | Follow the listed variable names; run `npm run gen:secrets` and edit the placeholders |
 | PostGIS error on migrate | `npm run db:up` first and wait for the database health check |
+| Email "not allowed" | The address must end with an entry in `ALLOWED_EMAIL_DOMAINS`; restart the API after editing `.env` |
+| OTP never arrived | In development there is no SMS/email: read `[auth] Email OTP …` / `[auth] Phone OTP …` in the API console |
+| Admin login fails | Run `npm run db:seed`; use the `ADMIN_SEED_EMAIL` / `ADMIN_SEED_PASSWORD` from `.env` (changing the password requires re-seeding) |
 
 The HTML prototype at the repository root is not needed to run Campus Pool.
