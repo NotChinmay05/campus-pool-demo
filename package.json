@@ -21,7 +21,7 @@
     "db:seed": "npm --workspace @campus-pool/api run db:seed",
     "dev:api": "npm --workspace @campus-pool/api run dev",
     "dev:admin": "npm --workspace @campus-pool/admin run dev",
-    "dev:mobile": "npm --workspace @campus-pool/mobile run start",
+    "dev:mobile": "node scripts/dev-mobile.mjs",
     "build:admin": "npm --workspace @campus-pool/admin run build",
     "gen:secrets": "node scripts/gen-secrets.mjs"
   },

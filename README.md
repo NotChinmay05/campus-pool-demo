@@ -130,8 +130,10 @@ running but does not cover that point, `/health` correctly reports routing as do
 ## Running on real phones
 
 1. Laptop and phone on the **same Wi-Fi**.
-2. Put the laptop's LAN address in `.env`:
+2. Put the laptop's LAN address in the repo-root `.env`:
    `EXPO_PUBLIC_API_URL=http://192.168.1.23:3000` (find it with `ip addr` / `ipconfig`).
+   `npm run dev:mobile` loads this file for Expo; if you start `expo start` directly from
+   `apps/mobile`, copy the `EXPO_PUBLIC_*` lines into `apps/mobile/.env` instead.
 3. Restart Expo after changing `.env` (`npm run dev:mobile`).
 4. Scan the QR code with Expo Go.
 5. Allow foreground location when the app asks. The map animates to your live GPS position.
@@ -177,6 +179,7 @@ docker-compose  PostGIS 16 + OSRM (optional foot profile)
 | `zod` | Shared request/response validation (geo/health now, auth later) |
 | `@tanstack/react-query` | Server state and polling for the health chip |
 | `react-native-maps`, `expo-location` | Real OSM map and foreground GPS |
+| `expo-file-system` | Cache background map tiles locally (temporary tile workaround, D1) |
 | `expo-router` runtime packages (`expo-constants`, `expo-linking`, `react-native-gesture-handler`, `react-native-reanimated`, `react-native-worklets`) | Navigation runtime, pinned by `npx expo install` for Expo Go |
 | `typescript-eslint`, `eslint-config-prettier` | One lint/format setup at the repo root |
 
