@@ -39,13 +39,12 @@ This file is the **single source of progress** for the build. Any coding agent (
 > Agents switch between tools and models. This section is how the next agent knows where things stand. Keep it short, factual and current. Overwrite it each session; keep the log below for history.
 
 - **Current phase:** Phase 0 — Walking skeleton
-- **Current item:** Gate reached. Every Phase 0 item is ticked; **Built** and **Checks pass** are ticked. Owner verification found blocked OSM tiles; a temporary tile cache (D1) and a root-`.env` loader for Expo are committed. Waiting for the owner to re-check on the phone before **Owner verified** and merge/tag.
-- **Last commit:** `13e9974` fix(mobile): load repo .env when starting Expo (this docs/handoff commit follows it)
+- **Current item:** Owner verified Phase 0 on 2026-12-03 after allowing TCP 3000 through UFW: `/health` works and the chip shows connected. **Owner verified** is ticked. Merge to `main` and the `phase-0` tag are intentionally deferred by the owner, so **Committed and tagged** and the master-checklist line stay unticked. Do not start Phase 1 until that instruction arrives.
+- **Last commit:** `7001a80` docs: record temporary OSM tile workaround (D1) (this verification/handoff commit follows it)
 - **Branch:** `mobile-app-prototype` (owner instructed all work to stay on this branch; `main` untouched)
-- **State of the repo:** builds. `npm run lint`, `npm run typecheck` and `npm test` pass (20 tests: 10 shared geo, 10 API health/env). Admin builds and is served at `/admin`. PostGIS migration applied. OSRM was prepared from the owner's real campus `map.osm`; `/health` reported database and routing `ok` at `12.941083, 77.566749`. The mobile map caches public OSM tiles for 7 days (temporary, D1). `npm run dev:mobile` now loads the repo-root `.env`, so `EXPO_PUBLIC_API_URL` reaches the bundle.
-- **Waiting on owner:** re-run Phase 0 verification on a real phone after restarting Expo: tiles must load (no "Access blocked") and the chip must show connected with routing OK.
+- **State of the repo:** builds. `npm run lint`, `npm run typecheck` and `npm test` pass (20 tests: 10 shared geo, 10 API health/env). Admin builds and is served at `/admin`. PostGIS migration applied. OSRM was prepared from the owner's real campus `map.osm`; `/health` reports database and routing `ok` at `12.941083, 77.566749`. The phone reached the API only after the owner allowed TCP 3000 in UFW; that is host configuration, not a repo change. The mobile map caches public OSM tiles for 7 days (temporary, D1). `npm run dev:mobile` loads the repo-root `.env`, so `EXPO_PUBLIC_API_URL` reaches the bundle.
+- **Waiting on owner:** say when to merge `mobile-app-prototype` into `main` and tag `phase-0`. Do not start Phase 1 before that.
 - **Known issues / blockers:**
-  - Real-device Expo Go behaviour (OSM base-layer hiding, live GPS dot) is implemented and bundles, but could not be tested here — no phone attached.
   - **D1:** public OSM tiles are only a development/small-demo workaround; replace the source before a real student pilot (Phase 11 item, owner approval required).
   - `npm audit` still reports dev-dependency advisories; scheduled for Phase 11 hardening.
 - **How to run right now:**
@@ -65,6 +64,7 @@ This file is the **single source of progress** for the build. Any coding agent (
 
 | Date | Tool / model | What was done | Result |
 |---|---|---|---|
+| 2026-12-03 | opencode / DeepSeek V4.1 Flash Free | Owner allowed TCP 3000 through UFW; `/health` and the status chip work on the phone. Recorded Phase 0 owner verification and the deferred merge/tag. | **Owner verified** ticked; merge to `main` and `phase-0` tag deferred at the owner's request; no code changes |
 | 2026-12-03 | opencode / DeepSeek V4.1 Flash Free | Investigated owner-reported Phase 0 issues: added a temporary 7-day OSM tile cache (D1), made `npm run dev:mobile` load the repo-root `.env`, documented the deferred tile-source change and the root-`.env` rule. | lint/typecheck green; Expo bundle verified to contain `EXPO_PUBLIC_API_URL`; awaiting owner re-verification, no gate boxes ticked |
 | 2026-12-02 | opencode / DeepSeek V4.1 Flash Free | Built Phase 0: npm workspaces, root lint/typecheck/test, PostGIS + OSRM compose, env validation and secret generation, routing prep script, Fastify `/health`, Prisma/PostGIS migration, shared geo helpers with tests, Expo map + live GPS + status chip, admin shell at `/admin`, README. | All Phase 0 items ticked, Built and Checks pass ticked; lint/typecheck/test green; awaiting owner device verification |
 
@@ -76,11 +76,13 @@ Record every decision the owner approved, with the date. Agents must not deviate
 |---|---|---|---|
 | 2026-12-02 | Work on `mobile-app-prototype` instead of per-phase branches; do not touch `main` or push | Owner's explicit chat instruction | Owner (chat instruction, 2026-12-02) |
 | 2026-12-03 | Ship the temporary 7-day OSM tile cache on public raster tiles for now; replace the tile source before a real student pilot per D1 (hosted free-tier or self-hosted from the OSRM extract, owner approval required, switchable through `EXPO_PUBLIC_TILE_URL`) | `UrlTile`'s default User-Agent is blocked by `tile.openstreetmap.org`; avoids a tile-provider change or dev build during Phase 0 verification | Owner (chat instruction, 2026-12-03) |
+| 2026-12-03 | Do not merge `mobile-app-prototype` into `main` or tag `phase-0` yet, even though Phase 0 is owner-verified | Owner's explicit chat instruction | Owner (chat instruction, 2026-12-03) |
 
 ### Questions for the owner
 
 - ~~**Campus configuration for Phase 0 routing:** which city/extract covers your college?~~ Answered 2026-12-02: campus centre `12.941083, 77.566749`, local `map.osm` extract; routing prepared and `/health` reports `ok`.
-- **Real-device re-check:** restart Expo with `npm run dev:mobile`, then confirm that tiles load without "Access blocked" and the chip shows connected with routing OK.
+- ~~**Real-device re-check:** restart Expo with `npm run dev:mobile`, then confirm that tiles load without "Access blocked" and the chip shows connected with routing OK.~~ Answered 2026-12-03: owner allowed TCP 3000 in UFW; `/health` works and the chip shows connected.
+- **Merge/tag timing:** tell the next agent when to merge `mobile-app-prototype` into `main` and tag `phase-0`; this is intentionally deferred.
 - **D1 (later, before a real student pilot):** choose a hosted free-tier raster provider or self-hosted raster tiles from the OSRM extract. Both need owner approval; no change is being made now.
 
 ---
@@ -131,8 +133,8 @@ Record every decision the owner approved, with the date. Agents must not deviate
 **Gate**
 - [x] Built
 - [x] Checks pass
-- [ ] Owner verified: _(confirmation + date)_
-- [ ] Committed and tagged `phase-0`
+- [x] Owner verified: "now /health works and the chip sayes server connected. with this phase 0 is verfied" — owner, 2026-12-03
+- [ ] Committed and tagged `phase-0` — deferred: owner asked not to merge into `main` yet (2026-12-03)
 
 ---
 

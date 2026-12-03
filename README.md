@@ -134,9 +134,11 @@ running but does not cover that point, `/health` correctly reports routing as do
    `EXPO_PUBLIC_API_URL=http://192.168.1.23:3000` (find it with `ip addr` / `ipconfig`).
    `npm run dev:mobile` loads this file for Expo; if you start `expo start` directly from
    `apps/mobile`, copy the `EXPO_PUBLIC_*` lines into `apps/mobile/.env` instead.
-3. Restart Expo after changing `.env` (`npm run dev:mobile`).
-4. Scan the QR code with Expo Go.
-5. Allow foreground location when the app asks. The map animates to your live GPS position.
+3. Allow inbound TCP **3000** (API) and **8081** (Expo) through the laptop firewall. With UFW:
+   `sudo ufw allow from 192.168.0.0/24 to any port 3000 proto tcp` (repeat for 8081).
+4. Restart Expo after changing `.env` (`npm run dev:mobile`).
+5. Scan the QR code with Expo Go.
+6. Allow foreground location when the app asks. The map animates to your live GPS position.
 
 The app runs in **Expo Go**: no development build and no native module outside Expo Go is used.
 
@@ -204,7 +206,7 @@ Versions are pinned. Expo packages are aligned with Expo SDK 58 so the app stays
 | Symptom | Fix |
 |---|---|
 | App says `Server: not configured` | `EXPO_PUBLIC_API_URL` is missing in `.env`, or Expo was not restarted |
-| App says `Server: unreachable` | Check `npm run dev:api`, the port, and that the phone is on the same Wi-Fi; allow port 3000 through the firewall |
+| App says `Server: unreachable` | Check `npm run dev:api`, the port, and that the phone is on the same Wi-Fi. Allow TCP 3000 (and 8081 for Expo) through the host firewall; with UFW: `sudo ufw allow from 192.168.0.0/24 to any port 3000 proto tcp` |
 | Map is blank | Check the phone's internet access to `tile.openstreetmap.org`; `EXPO_PUBLIC_TILE_URL` must keep `{z}/{x}/{y}` |
 | `Routing: down` | `docker compose ps`, then `docker compose logs osrm`; run `npm run routing:prepare` if `routing/data.osrm` is missing; check `CAMPUS_CENTER_*` is inside the extract |
 | Location dot missing | Allow location in the app, enable phone GPS, step outdoors; the app shows accuracy and an actionable error |
