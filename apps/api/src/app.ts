@@ -1,9 +1,26 @@
 import { randomUUID } from 'node:crypto';
 import { existsSync } from 'node:fs';
 import cors from '@fastify/cors';
+import jwt from '@fastify/jwt';
+import rateLimit from '@fastify/rate-limit';
 import fastifyStatic from '@fastify/static';
+import { serializerCompiler, validatorCompiler } from '@fastify/type-provider-zod';
 import Fastify, { type FastifyError, type FastifyInstance } from 'fastify';
+import { AuthError } from './auth/types.js';
+import type { AuthService } from './auth/service.js';
+import { adminRoutes } from './routes/admin.js';
+import { authRoutes } from './routes/auth.js';
 import { healthRoutes } from './routes/health.js';
+import { meRoutes } from './routes/me.js';
+
+export interface AuthAppDependencies {
+  service: AuthService;
+  accessSecret: string;
+  accessTokenTtlSeconds?: number;
+  adminAccessTokenTtlSeconds?: number;
+  otpRateLimitMax?: number;
+  adminLoginRateLimitMax?: number;
+}
 
 export interface AppDependencies {
   checkDatabase: () => Promise<boolean>;
@@ -12,6 +29,25 @@ export interface AppDependencies {
   logger?: boolean;
   /** Built admin console (apps/admin/dist). Omitted in unit tests. */
   adminDistDir?: string;
+  /** Auth routes and plugins are registered only when provided. */
+  auth?: AuthAppDependencies;
+}
+
+const DEFAULT_ACCESS_TTL_S = 15 * 60;
+const DEFAULT_ADMIN_ACCESS_TTL_S = 8 * 60 * 60;
+const DEFAULT_OTP_RATE_LIMIT = 10;
+const DEFAULT_ADMIN_LOGIN_RATE_LIMIT = 10;
+
+class RateLimitExceeded extends Error {
+  readonly statusCode = 429;
+  readonly code = 'RATE_LIMITED';
+  readonly details: { retryAfterSeconds: number };
+
+  constructor(retryAfterSeconds: number) {
+    super(`Too many requests. Try again in ${retryAfterSeconds}s.`);
+    this.name = 'RateLimitExceeded';
+    this.details = { retryAfterSeconds };
+  }
 }
 
 export async function buildApp(deps: AppDependencies): Promise<FastifyInstance> {
@@ -21,17 +57,45 @@ export async function buildApp(deps: AppDependencies): Promise<FastifyInstance> 
     genReqId: () => randomUUID(),
   });
 
+  app.setValidatorCompiler(validatorCompiler);
+  app.setSerializerCompiler(serializerCompiler);
+
   await app.register(cors, { origin: deps.corsOrigins });
+
+  await app.register(rateLimit, {
+    global: false,
+    errorResponseBuilder: (_request, context) =>
+      new RateLimitExceeded(Math.ceil(context.ttl / 1_000)),
+  });
 
   app.setErrorHandler((error: FastifyError, request, reply) => {
     const statusCode = error.statusCode ?? 500;
     if (statusCode >= 500) {
       request.log.error({ err: error }, 'unhandled request error');
     }
+
+    const authError = error instanceof AuthError ? error : undefined;
+    const validationFailed = Array.isArray(error.validation);
+    const code = validationFailed
+      ? 'VALIDATION_ERROR'
+      : (authError?.code ?? error.code ?? (statusCode >= 500 ? 'INTERNAL_ERROR' : 'REQUEST_ERROR'));
+    const message = validationFailed
+      ? 'Request validation failed'
+      : statusCode >= 500
+        ? 'Internal server error'
+        : (authError?.message ?? error.message);
+    const errorWithDetails = error as FastifyError & { details?: unknown };
+    const details = validationFailed
+      ? error.validation
+      : statusCode < 500
+        ? (authError?.details ?? errorWithDetails.details)
+        : undefined;
+
     reply.status(statusCode).send({
       error: {
-        code: error.code ?? (statusCode >= 500 ? 'INTERNAL_ERROR' : 'REQUEST_ERROR'),
-        message: statusCode >= 500 ? 'Internal server error' : error.message,
+        code,
+        message,
+        ...(details !== undefined ? { details } : {}),
         requestId: request.id,
       },
     });
@@ -48,6 +112,24 @@ export async function buildApp(deps: AppDependencies): Promise<FastifyInstance> 
   });
 
   await app.register(healthRoutes, { deps });
+
+  if (deps.auth) {
+    const auth = deps.auth;
+    const accessTokenTtlSeconds = auth.accessTokenTtlSeconds ?? DEFAULT_ACCESS_TTL_S;
+    const adminAccessTokenTtlSeconds =
+      auth.adminAccessTokenTtlSeconds ?? DEFAULT_ADMIN_ACCESS_TTL_S;
+    const otpRateLimitMax = auth.otpRateLimitMax ?? DEFAULT_OTP_RATE_LIMIT;
+    const adminLoginRateLimitMax = auth.adminLoginRateLimitMax ?? DEFAULT_ADMIN_LOGIN_RATE_LIMIT;
+
+    await app.register(jwt, { secret: auth.accessSecret });
+    await app.register(authRoutes, {
+      deps: { service: auth.service, accessTokenTtlSeconds, otpRateLimitMax },
+    });
+    await app.register(meRoutes, { deps: { service: auth.service } });
+    await app.register(adminRoutes, {
+      deps: { service: auth.service, adminAccessTokenTtlSeconds, adminLoginRateLimitMax },
+    });
+  }
 
   if (deps.adminDistDir && existsSync(deps.adminDistDir)) {
     await app.register(fastifyStatic, {

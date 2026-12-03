@@ -6,3 +6,93 @@ datasource db {
   provider = "postgresql"
   url      = env("DATABASE_URL")
 }
+
+enum Gender {
+  MALE
+  FEMALE
+  OTHER
+}
+
+enum UserStatus {
+  ACTIVE
+  SUSPENDED
+  BANNED
+}
+
+enum OtpChannel {
+  EMAIL
+  PHONE
+}
+
+model User {
+  id              String     @id @default(uuid()) @db.Uuid
+  email           String     @unique
+  emailVerifiedAt DateTime?  @map("email_verified_at")
+  phone           String?    @unique
+  phoneVerifiedAt DateTime?  @map("phone_verified_at")
+  name            String?
+  gender          Gender?
+  department      String?
+  ratingAvg       Float      @default(0) @map("rating_avg")
+  ratingCount     Int        @default(0) @map("rating_count")
+  completedRides  Int        @default(0) @map("completed_rides")
+  cancellations   Int        @default(0)
+  isAdmin         Boolean    @default(false) @map("is_admin")
+  passwordHash    String?    @map("password_hash")
+  status          UserStatus @default(ACTIVE)
+  needsReverify   Boolean    @default(false) @map("needs_reverify")
+  isDemo          Boolean    @default(false) @map("is_demo")
+  createdAt       DateTime   @default(now()) @map("created_at")
+  updatedAt       DateTime   @updatedAt @map("updated_at")
+
+  sessions   Session[]
+  pushTokens PushToken[]
+
+  @@map("users")
+}
+
+model OtpChallenge {
+  id         String     @id @default(uuid()) @db.Uuid
+  channel    OtpChannel
+  target     String
+  codeHash   String     @map("code_hash")
+  expiresAt  DateTime   @map("expires_at")
+  attempts   Int        @default(0)
+  consumedAt DateTime?  @map("consumed_at")
+  createdAt  DateTime   @default(now()) @map("created_at")
+  updatedAt  DateTime   @updatedAt @map("updated_at")
+
+  @@index([channel, target, createdAt])
+  @@map("otp_challenges")
+}
+
+model Session {
+  id          String    @id @default(uuid()) @db.Uuid
+  userId      String    @map("user_id") @db.Uuid
+  user        User      @relation(fields: [userId], references: [id], onDelete: Cascade)
+  familyId    String    @map("family_id") @db.Uuid
+  refreshHash String    @unique @map("refresh_hash")
+  deviceInfo  String?   @map("device_info")
+  expiresAt   DateTime  @map("expires_at")
+  revokedAt   DateTime? @map("revoked_at")
+  rotatedFrom String?   @map("rotated_from") @db.Uuid
+  createdAt   DateTime  @default(now()) @map("created_at")
+  updatedAt   DateTime  @updatedAt @map("updated_at")
+
+  @@index([userId])
+  @@index([familyId])
+  @@map("sessions")
+}
+
+model PushToken {
+  id        String   @id @default(uuid()) @db.Uuid
+  userId    String   @map("user_id") @db.Uuid
+  user      User     @relation(fields: [userId], references: [id], onDelete: Cascade)
+  token     String   @unique
+  platform  String
+  createdAt DateTime @default(now()) @map("created_at")
+  updatedAt DateTime @updatedAt @map("updated_at")
+
+  @@index([userId])
+  @@map("push_tokens")
+}
