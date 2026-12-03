@@ -1,8 +1,8 @@
 {
   "campus": {
     "name": "Demo Institute of Technology",
-    "lat": 12.9141,
-    "lng": 77.6101,
+    "lat": 12.941083,
+    "lng": 77.566749,
     "radius_m": 15000,
     "note": "TODO(config): replace these placeholder Bengaluru coordinates with your real campus."
   },

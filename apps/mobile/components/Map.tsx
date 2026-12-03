@@ -2,6 +2,7 @@ import React, { useEffect, useRef } from 'react';
 import { Platform, StyleSheet, Text, View } from 'react-native';
 import MapView, { Marker, Polyline, UrlTile, type Region } from 'react-native-maps';
 import { campus } from '../lib/dev';
+import { Directory, Paths } from 'expo-file-system';
 
 export interface MapPoint {
   lat: number;
@@ -10,6 +11,14 @@ export interface MapPoint {
   description?: string;
   color?: string;
 }
+const tileCacheDir = new Directory(Paths.cache, 'map-tiles');
+
+if (!tileCacheDir.exists) {
+  tileCacheDir.create({ intermediates: true });
+}
+
+// Strip 'file://' for native react-native-maps compatibility
+const TILE_CACHE_DIR = tileCacheDir.uri.replace('file://', '');
 
 const DEFAULT_DELTA = 0.035;
 
@@ -77,6 +86,9 @@ export function AppMap({
           maximumZ={19}
           flipY={false}
           tileSize={256}
+          shouldReplaceMapContent
+          tileCachePath={TILE_CACHE_DIR}
+          tileCacheMaxAge={60 * 60 * 24 * 7}
         />
         {route.length >= 2 ? (
           <Polyline coordinates={coords.slice(points.length)} strokeColor="#156bb8" strokeWidth={4} lineCap="round" lineJoin="round" />

@@ -1,5 +1,6 @@
 import { config } from './config';
 import { deleteItem, getItem, setItem } from './storage';
+import { File } from 'expo-file-system';
 
 const ACCESS_KEY = 'cp.access_token';
 const REFRESH_KEY = 'cp.refresh_token';
@@ -126,13 +127,13 @@ export async function api<T>(
   }
   return data as T;
 }
-
 export async function uploadFile(
   kind: string,
   file: { uri: string; name: string; type: string },
 ): Promise<{ ref: string; url: string; kind: string }> {
   const form = new FormData();
-  form.append('file', { uri: file.uri, name: file.name, type: file.type } as any);
+  form.append('file', new File(file.uri));
+
   const headers: Record<string, string> = {};
   if (accessToken) headers.authorization = `Bearer ${accessToken}`;
   const res = await fetch(`${config.apiUrl}/v1/verification/uploads?kind=${encodeURIComponent(kind)}`, {
