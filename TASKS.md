@@ -194,7 +194,7 @@ Record every decision the owner approved, with the date. Agents must not deviate
 - [x] Mobile: saved-places chips (add/edit/delete)
 - [x] Mobile: reusable route-preview map component (polyline, distance, duration)
 - [x] Tests: densification, cell keys and bbox ranges, geocoder cache and queue, snap/route error handling
-- [ ] README updated (Nominatim/OSM usage notes)
+- [x] README updated (Nominatim/OSM usage notes)
 
 **Owner verification steps:**
 1. Search for a campus place and a nearby landmark by name.

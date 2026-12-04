@@ -10,9 +10,10 @@ offers are densified into route nodes, stored in an inverted index, and requests
 intersection, closest nodes, direction, matching conditions and ranking. The full specification is
 in [`APP.md`](./APP.md); progress is tracked in [`TASKS.md`](./TASKS.md).
 
-## Current status: Phase 1 (verified college identity)
+## Current status: Phase 2 (places and route preview)
 
-Phase 0 gave you the working skeleton; Phase 1 adds accounts:
+Phase 0 gave you the working skeleton; Phase 1 adds accounts; Phase 2 adds finding places and
+previewing real road routes:
 
 - npm-workspaces monorepo (`apps/api`, `apps/admin`, `apps/mobile`, `packages/shared`).
 - Fastify API with pino logs and request ids; `GET /health` reports the real API, PostGIS and OSRM
@@ -23,10 +24,13 @@ Phase 0 gave you the working skeleton; Phase 1 adds accounts:
 - **Sign in with a college email OTP, add a phone number with an OTP, stay signed in across
   restarts, and edit your profile.**
 - **Admin console login with a read-only list of verified users.**
-- Shared Zod contracts for auth/profile, and pure geo helpers, with unit tests.
+- **Search campus places and nearby landmarks, tap/long-press the map to snap a pin to the nearest
+  road, save places, and preview a real OSRM road route with distance and ETA.**
+- Shared Zod contracts for auth/profile/places/routes, pure geo helpers and route densification,
+  with unit tests.
 
-Later phases add place search, vehicles, offers, the matching engine, rides, SOS, ratings, support
-and hardening. No future screen or control is shown before it works.
+Later phases add vehicles, offers, the matching engine, rides, SOS, ratings, support and hardening.
+No future screen or control is shown before it works.
 
 ## Signing in (Phase 1)
 
@@ -54,6 +58,34 @@ ratings or location points.
 
 The original zero-dependency HTML prototype (`index.html`, `app.html`, `demo.html`, `css/`, `js/`)
 is kept in the repository as the design reference for APP.md 13.1.
+
+## Finding places and previewing a route (Phase 2)
+
+On the Home screen, tap **Where to?** to search. The query waits for **600 ms** after typing and
+needs at least **3 characters**. Seeded campus places are searched first; if none match, the API
+asks Nominatim and shows nearby landmarks. Distances are measured from your live GPS position when
+one is available.
+
+- **Drop a pin:** tap or long-press the map. The API snaps the point to the nearest road with OSRM
+  `nearest` and reverse-geocodes the snapped point for a readable label. If the public geocoder is
+  unavailable, the snapped road name or coordinates are still shown.
+- **Save places:** up to 10 saved places appear as chips. Use **+ Save “…”**, **Edit** to rename or
+  delete, and tap a chip to use it as the destination. Saving rewrites the complete list through
+  `PUT /v1/me/saved-places`; the server regenerates the ids.
+- **Preview a route:** choose a destination and tap **Preview route**. A separate screen calls
+  `POST /v1/routes/preview`, draws the OSRM polyline on the OSM map, and shows real road distance and
+  a free-flow ETA. The start is your current GPS position, not a simulated point.
+
+The backend exposes `GET /v1/places/search`, `POST /v1/places/snap`, `POST /v1/places/reverse`,
+`GET /v1/places/pickup-suggestions`, `GET/PUT /v1/me/saved-places` and `POST /v1/routes/preview`.
+All require a signed-in student.
+
+**Nominatim and OSM usage policy.** The API sends one Nominatim request at a time (a 1 request/second
+queue), with a descriptive `User-Agent` built from `PUBLIC_BASE_URL` and
+`NOMINATIM_CONTACT_EMAIL`, and caches every result in PostGIS for 7 days before asking again. Do not
+bulk-geocode or point a production pilot at the public instance. Attribution is visible on every
+map and search result. Set `NOMINATIM_CONTACT_EMAIL` to a real address you monitor, and use your own
+Nominatim instance if you need more traffic (an operational choice for a later phase).
 
 ## Requirements
 
@@ -84,6 +116,8 @@ Edit `.env` before continuing:
 | `OSM_EXTRACT_URL` | URL or absolute local path of an `.osm.pbf` or `.osm` extract covering your city |
 | `SERVICE_BBOX` | Optional `minLng,minLat,maxLng,maxLat` box to cut the extract down |
 | `EXPO_PUBLIC_API_URL` | `http://<laptop-LAN-IP>:3000` (not `localhost` — the phone must reach the laptop) |
+| `NOMINATIM_URL`, `NOMINATIM_CONTACT_EMAIL` | Public or self-hosted Nominatim URL and a contact address for the required `User-Agent` |
+| `PUBLIC_BASE_URL` | Public URL of this API, included in the Nominatim `User-Agent` |
 
 Then:
 
@@ -193,15 +227,15 @@ The app runs in **Expo Go**: no development build and no native module outside E
 | `npm run gen:secrets` | Write a gitignored `.env` with random secrets |
 | `npm run lint` | ESLint over the monorepo |
 | `npm run typecheck` | TypeScript in every workspace |
-| `npm test` | Vitest suites (shared schemas/geo, API health/env, auth) |
+| `npm test` | Vitest suites (shared geo/densification/contracts, API health/env/auth/places/routing) |
 
 ## Repository layout
 
 ```
-apps/api        Fastify backend (TypeScript, ESM), Prisma, health checks
+apps/api        Fastify backend (TypeScript, ESM), Prisma, health checks, places/routing providers
 apps/admin      Vite + React admin console, built to /admin
 apps/mobile     Expo app (Expo Router, react-native-maps, expo-location)
-packages/shared Pure Zod schemas and geo helpers used everywhere
+packages/shared Pure Zod schemas, geo helpers and route densification used everywhere
 scripts         gen-secrets, routing preparation
 docker-compose  PostGIS 16 + OSRM (optional foot profile)
 ```
@@ -231,13 +265,18 @@ docker-compose  PostGIS 16 + OSRM (optional foot profile)
 
 Versions are pinned. Expo packages are aligned with Expo SDK 58 so the app stays in Expo Go.
 
-## Honest limitations (Phase 1)
+## Honest limitations (Phase 2)
 
 - Public OSM tiles are fetched through a 7-day app cache and are for development and small demos
   only (about 3-5 phones), not a real student pilot. Public OSM/Nominatim usage policies apply;
   replace the tile source before a pilot (D1 in `TASKS.md`). `EXPO_PUBLIC_TILE_URL` keeps the
   raster source switchable.
-- ETAs will use free-flow road speeds; there is no live traffic.
+- Place search uses the **public Nominatim instance** by default. It is rate-limited to one request
+  per second, cached for 7 days, and not suitable for a busy pilot; use a self-hosted instance
+  before real traffic. Search results can lag behind OSM edits.
+- Route preview and ETAs use free-flow OSRM road speeds; there is no live traffic.
+- The seeded campus places are **placeholders**; replace them with surveyed campus locations
+  before a demo.
 - Phone and email OTP are **development-grade**: email uses Nodemailer/Ethereal and phone codes have
   no SMS provider, so both codes appear in the API console. No real message is sent. Set
   `DEV_OTP_ECHO=false` in normal use so codes are not returned by the API.
@@ -256,6 +295,9 @@ Versions are pinned. Expo packages are aligned with Expo SDK 58 so the app stays
 | App says `Server: unreachable` | Check `npm run dev:api`, the port, and that the phone is on the same Wi-Fi. Allow TCP 3000 (and 8081 for Expo) through the host firewall; with UFW: `sudo ufw allow from 192.168.0.0/24 to any port 3000 proto tcp` |
 | Map is blank | Check the phone's internet access to `tile.openstreetmap.org`; `EXPO_PUBLIC_TILE_URL` must keep `{z}/{x}/{y}` |
 | `Routing: down` | `docker compose ps`, then `docker compose logs osrm`; run `npm run routing:prepare` if `routing/data.osrm` is missing; check `CAMPUS_CENTER_*` is inside the extract |
+| Place search is empty or slow | The public Nominatim instance may be rate-limited or offline; check the API console. Only 3+ characters and 600 ms after typing trigger a search, and campus places are answered without an external call |
+| Pin does not snap | The point may be outside the OSRM extract; re-run `npm run routing:prepare` with an extract covering your campus, and check `Routing: OK` in the status chip |
+| Route preview says no route | Pick two points connected by roads in the OSRM extract; very short extracts can contain disconnected service roads |
 | Location dot missing | Allow location in the app, enable phone GPS, step outdoors; the app shows accuracy and an actionable error |
 | `Invalid environment` on API start | Follow the listed variable names; run `npm run gen:secrets` and edit the placeholders |
 | PostGIS error on migrate | `npm run db:up` first and wait for the database health check |
