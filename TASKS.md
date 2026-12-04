@@ -140,7 +140,7 @@ Record every decision the owner approved, with the date. Agents must not deviate
 - [x] Built
 - [x] Checks pass
 - [x] Owner verified: "now /health works and the chip sayes server connected. with this phase 0 is verfied" — owner, 2026-12-03
-- [ ] Committed and tagged `phase-0` — deferred: owner asked not to merge into `main` yet (2026-12-03)
+- [ ] Committed and tagged `phase-0` — deferred: owner will merge `mobile-app-prototype` into `main` after all phases are complete (2026-12-04)
 
 ---
 
