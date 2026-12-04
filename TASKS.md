@@ -189,11 +189,11 @@ Record every decision the owner approved, with the date. Agents must not deviate
 - [x] `GeocodingProvider` interface + Nominatim implementation: cache table, 1 req/s queue, valid User-Agent, campus places searched first
 - [x] Endpoints: `GET /places/search`, `POST /places/snap`, `POST /places/reverse`, `GET /places/pickup-suggestions`, `POST /routes/preview`, `GET/PUT /me/saved-places`
 - [x] Route **densification** into nodes (50 m spacing, first/last node always included, cumulative distance and time) and cell-key generation as pure functions in `packages/shared`
-- [ ] Mobile: Home screen with map, "Where to?" bar, place search (debounced, minimum 3 characters)
-- [ ] Mobile: tap/long-press pin that snaps to the road with a reverse-geocoded label
-- [ ] Mobile: saved-places chips (add/edit/delete)
-- [ ] Mobile: reusable route-preview map component (polyline, distance, duration)
-- [ ] Tests: densification, cell keys and bbox ranges, geocoder cache and queue, snap/route error handling
+- [x] Mobile: Home screen with map, "Where to?" bar, place search (debounced, minimum 3 characters)
+- [x] Mobile: tap/long-press pin that snaps to the road with a reverse-geocoded label
+- [x] Mobile: saved-places chips (add/edit/delete)
+- [x] Mobile: reusable route-preview map component (polyline, distance, duration)
+- [x] Tests: densification, cell keys and bbox ranges, geocoder cache and queue, snap/route error handling
 - [ ] README updated (Nominatim/OSM usage notes)
 
 **Owner verification steps:**
