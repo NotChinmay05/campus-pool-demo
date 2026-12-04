@@ -38,16 +38,16 @@ This file is the **single source of progress** for the build. Any coding agent (
 
 > Agents switch between tools and models. This section is how the next agent knows where things stand. Keep it short, factual and current. Overwrite it each session; keep the log below for history.
 
-- **Current phase:** Phase 1 verified; starting Phase 2 — Find places and preview a road route
-- **Current item:** Phase 1 is owner-verified (2026-12-04). `mobile-app-prototype` will be merged into `main` and tagged **after all phases are complete**, so **Committed and tagged** and the master-checklist line for Phase 1 stay unticked for now (same for Phase 0). The owner's verification is the go-ahead to start Phase 2.
-- **Last commit:** Phase 1 commits `fb210aa` (API), `504882e` (mobile), `82084d9` (admin), `2c381fd` (docs), followed by this verification commit
-- **Branch:** `mobile-app-prototype` (owner instructed all work to stay on this branch; merge to `main` only after every phase is done)
-- **State of the repo:** builds. Phase 1 auth migration `20261203014854_phase_1_auth` applied to the real PostGIS DB. `npm run lint`, `npm run typecheck` and `npm test` pass (32 test executions: 10 shared, 22 API — 12 of the API tests are auth/rate-limit/authorization). Admin typechecks and `npm run build:admin` succeeds. The owner verified sign-up, email/phone OTP, session persistence and the admin console on a real phone. Existing `.env` has `ALLOWED_EMAIL_DOMAINS=your-college.edu`, `DEV_OTP_ECHO=false` and a generated admin password; OTPs appear as `[auth] ... OTP ...` in the API console.
-- **Waiting on owner:** nothing blocks Phase 2. Merge/tag remains deferred until all phases are complete.
+- **Current phase:** Phase 1 — Sign in with a verified college identity (owner-verified; Phase 2 is next)
+- **Current item:** Phase 1 is complete and **Owner verified** on 2026-12-04. The owner asked to end here. Phase 1 **Committed and tagged** stays unticked because the owner will merge `mobile-app-prototype` into `main` only after all phases are complete; the master-checklist line stays consistent with that (same as Phase 0).
+- **Last commit:** this owner-verification/docs commit (Phase 1 code commits: `fb210aa` API, `504882e` mobile, `82084d9` admin)
+- **Branch:** `mobile-app-prototype` (owner instructed all work to stay on this branch; `main` untouched; merge and all phase tags happen after the last phase)
+- **State of the repo:** builds. Phase 1 auth migration `20261203014854_phase_1_auth` applied to the real PostGIS DB. `npm run lint`, `npm run typecheck` and `npm test` pass (32 test executions: 10 shared, 22 API — 12 of the API tests are auth/rate-limit/authorization). Admin typechecks and `npm run build:admin` succeeds. The owner verified on a real phone: sign-up, email OTP, phone OTP, session persistence and the admin console all work. Existing `.env` has `ALLOWED_EMAIL_DOMAINS=your-college.edu`, `DEV_OTP_ECHO=false` and a generated admin password; OTPs appear as `[auth] ... OTP ...` in the API console.
+- **Waiting on owner:** nothing blocking. The next session starts Phase 2. The owner will say when to merge to `main` and tag after all phases; do not merge or tag before that.
 - **Known issues / blockers:**
   - **D1:** public OSM tiles are only a development/small-demo workaround; replace the source before a real student pilot (Phase 11 item, owner approval required).
   - `npm audit` still reports dev-dependency advisories; scheduled for Phase 11 hardening.
-  - Admin sessions are 8 hours in `localStorage` (owner confirmed 8 hours); no admin password reset or MFA yet (documented in the README).
+  - Admin sessions are 8 hours in `localStorage`; no admin password reset or MFA yet (documented in the README).
 - **How to run right now:**
   ```bash
   npm install
@@ -65,7 +65,7 @@ This file is the **single source of progress** for the build. Any coding agent (
 
 | Date | Tool / model | What was done | Result |
 |---|---|---|---|
-| 2026-12-04 | opencode / DeepSeek V4.1 Flash Free | Recorded the owner's Phase 1 verification, the confirmed 8-hour admin token lifetime and the decision to merge/tag the whole branch after all phases. | **Owner verified** ticked for Phase 1; merge/tag and master-checklist line stay deferred; starting Phase 2 |
+| 2026-12-04 | opencode / DeepSeek V4.1 Flash Free | Owner verified Phase 1 on a real phone (sign-up, email OTP, phone OTP, session persistence, admin console). Recorded the confirmation, the 8-hour admin-token decision and the deferred merge/tag plan; ended the session. | **Owner verified** ticked; session ended; merge to `main`/tags deferred until all phases are complete |
 | 2026-12-03 | opencode / DeepSeek V4.1 Flash Free | Built Phase 1: auth schema/migration, shared Zod contracts, AuthService + Prisma adapter, email/phone OTP, refresh rotation with family revocation, rate limits, `/me`, admin login/users, mobile auth screens + SecureStore + auth gate + profile, admin login/users table, seed, tests, README. Reached the phase gate. | All Phase 1 items plus Built and Checks pass ticked; lint/typecheck/test green (22 API tests); awaiting owner device verification; no merge/tag |
 | 2026-12-03 | opencode / DeepSeek V4.1 Flash Free | Owner allowed TCP 3000 through UFW; `/health` and the status chip work on the phone. Recorded Phase 0 owner verification and the deferred merge/tag. | **Owner verified** ticked; merge to `main` and `phase-0` tag deferred at the owner's request; no code changes |
 | 2026-12-03 | opencode / DeepSeek V4.1 Flash Free | Investigated owner-reported Phase 0 issues: added a temporary 7-day OSM tile cache (D1), made `npm run dev:mobile` load the repo-root `.env`, documented the deferred tile-source change and the root-`.env` rule. | lint/typecheck green; Expo bundle verified to contain `EXPO_PUBLIC_API_URL`; awaiting owner re-verification, no gate boxes ticked |
@@ -80,15 +80,15 @@ Record every decision the owner approved, with the date. Agents must not deviate
 | 2026-12-02 | Work on `mobile-app-prototype` instead of per-phase branches; do not touch `main` or push | Owner's explicit chat instruction | Owner (chat instruction, 2026-12-02) |
 | 2026-12-03 | Ship the temporary 7-day OSM tile cache on public raster tiles for now; replace the tile source before a real student pilot per D1 (hosted free-tier or self-hosted from the OSRM extract, owner approval required, switchable through `EXPO_PUBLIC_TILE_URL`) | `UrlTile`'s default User-Agent is blocked by `tile.openstreetmap.org`; avoids a tile-provider change or dev build during Phase 0 verification | Owner (chat instruction, 2026-12-03) |
 | 2026-12-03 | Do not merge `mobile-app-prototype` into `main` or tag `phase-0` yet, even though Phase 0 is owner-verified | Owner's explicit chat instruction | Owner (chat instruction, 2026-12-03) |
-| 2026-12-03 | Admin access tokens last 8 hours and carry `aud: 'campus-pool-admin'`; student tokens last 15 minutes and cannot open admin routes | `APP.md` requires a separate admin audience but leaves the lifetime open; 8 hours avoids constant re-login during a demo while staying bounded. Owner confirmed 8 hours on 2026-12-04 | Agent decision, confirmed by owner (chat instruction, 2026-12-04) |
-| 2026-12-04 | Keep all work on `mobile-app-prototype`; merge it into `main` and tag the phases only after every phase is complete | Owner's explicit chat instruction; Phase 0 and Phase 1 are verified but remain unmerged on purpose | Owner (chat instruction, 2026-12-04) |
+| 2026-12-03 | Admin access tokens last 8 hours and carry `aud: 'campus-pool-admin'`; student tokens last 15 minutes and cannot open admin routes | `APP.md` requires a separate admin audience but leaves the lifetime open; 8 hours avoids constant re-login during a demo while staying bounded | Owner confirmed 8 hours on 2026-12-04 |
+| 2026-12-04 | Keep `mobile-app-prototype` as the working branch and merge it into `main` only once **all** phases are complete; no phase tags until then | Owner's explicit chat instruction | Owner (chat instruction, 2026-12-04) |
 
 ### Questions for the owner
 
 - ~~**Campus configuration for Phase 0 routing:** which city/extract covers your college?~~ Answered 2026-12-02: campus centre `12.941083, 77.566749`, local `map.osm` extract; routing prepared and `/health` reports `ok`.
 - ~~**Real-device re-check:** restart Expo with `npm run dev:mobile`, then confirm that tiles load without "Access blocked" and the chip shows connected with routing OK.~~ Answered 2026-12-03: owner allowed TCP 3000 in UFW; `/health` works and the chip shows connected.
-- ~~**Merge/tag timing:** tell the next agent when to merge `mobile-app-prototype` into `main` and tag `phase-0` (and later `phase-1`); both are intentionally deferred.~~ Answered 2026-12-04: merge the branch after all phases are complete; keep committing to `mobile-app-prototype` until then.
-- ~~**Admin token lifetime:** the agent chose 8 hours for admin tokens (student tokens are 15 minutes). Say if you want a different lifetime.~~ Answered 2026-12-04: keep 8 hours.
+- ~~**Merge/tag timing:** when should `mobile-app-prototype` be merged into `main` and tagged?~~ Answered 2026-12-04: merge into `main` after all phases are complete; no tags until then.
+- ~~**Admin token lifetime:** keep 8 hours or change it?~~ Answered 2026-12-04: keep 8 hours.
 - **D1 (later, before a real student pilot):** choose a hosted free-tier raster provider or self-hosted raster tiles from the OSRM extract. Both need owner approval; no change is being made now.
 
 ---
@@ -175,7 +175,7 @@ Record every decision the owner approved, with the date. Agents must not deviate
 - [x] Built
 - [x] Checks pass
 - [x] Owner verified: "i verified phase 1 and the sign up works, email and phone otp works, session works, admin console works" — owner, 2026-12-04
-- [ ] Committed and tagged `phase-1` — deferred: owner asked to merge `mobile-app-prototype` into `main` and tag only after all phases are complete (2026-12-04)
+- [ ] Committed and tagged `phase-1` — deferred: owner will merge `mobile-app-prototype` into `main` after all phases are complete (2026-12-04)
 
 ---
 
