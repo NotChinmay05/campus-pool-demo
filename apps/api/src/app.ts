@@ -6,8 +6,8 @@ import rateLimit from '@fastify/rate-limit';
 import fastifyStatic from '@fastify/static';
 import { serializerCompiler, validatorCompiler } from '@fastify/type-provider-zod';
 import Fastify, { type FastifyError, type FastifyInstance } from 'fastify';
-import { AuthError } from './auth/types.js';
 import type { AuthService } from './auth/service.js';
+import { AppError } from './errors.js';
 import { adminRoutes } from './routes/admin.js';
 import { authRoutes } from './routes/auth.js';
 import { healthRoutes } from './routes/health.js';
@@ -74,22 +74,26 @@ export async function buildApp(deps: AppDependencies): Promise<FastifyInstance> 
       request.log.error({ err: error }, 'unhandled request error');
     }
 
-    const authError = error instanceof AuthError ? error : undefined;
+    const appError = error instanceof AppError ? error : undefined;
     const validationFailed = Array.isArray(error.validation);
     const code = validationFailed
       ? 'VALIDATION_ERROR'
-      : (authError?.code ?? error.code ?? (statusCode >= 500 ? 'INTERNAL_ERROR' : 'REQUEST_ERROR'));
+      : (appError?.code ?? error.code ?? (statusCode >= 500 ? 'INTERNAL_ERROR' : 'REQUEST_ERROR'));
     const message = validationFailed
       ? 'Request validation failed'
-      : statusCode >= 500
-        ? 'Internal server error'
-        : (authError?.message ?? error.message);
+      : appError
+        ? appError.message
+        : statusCode >= 500
+          ? 'Internal server error'
+          : error.message;
     const errorWithDetails = error as FastifyError & { details?: unknown };
     const details = validationFailed
       ? error.validation
-      : statusCode < 500
-        ? (authError?.details ?? errorWithDetails.details)
-        : undefined;
+      : appError
+        ? appError.details
+        : statusCode < 500
+          ? errorWithDetails.details
+          : undefined;
 
     reply.status(statusCode).send({
       error: {

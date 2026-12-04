@@ -185,7 +185,7 @@ Record every decision the owner approved, with the date. Agents must not deviate
 
 - [x] Migrations: `places`, `saved_places`
 - [x] Seed: campus places from `seed/places.json` (placeholder entries + README note on replacing them)
-- [ ] `RoutingProvider` interface + OSRM implementation (route with geometry and distance/duration annotations, nearest, optional foot walking distance); errors handled (OSRM down, no route)
+- [x] `RoutingProvider` interface + OSRM implementation (route with geometry and distance/duration annotations, nearest, optional foot walking distance); errors handled (OSRM down, no route)
 - [ ] `GeocodingProvider` interface + Nominatim implementation: cache table, 1 req/s queue, valid User-Agent, campus places searched first
 - [ ] Endpoints: `GET /places/search`, `POST /places/snap`, `POST /places/reverse`, `GET /places/pickup-suggestions`, `POST /routes/preview`, `GET/PUT /me/saved-places`
 - [ ] Route **densification** into nodes (50 m spacing, first/last node always included, cumulative distance and time) and cell-key generation as pure functions in `packages/shared`

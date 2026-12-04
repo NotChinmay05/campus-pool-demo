@@ -1,4 +1,5 @@
 import type { Gender, OtpChannel, UserStatus } from '@campus-pool/shared';
+import { AppError } from '../errors.js';
 
 /** Storage records used by the auth service. Keep them free of Prisma types. */
 
@@ -118,16 +119,9 @@ export interface AuthServiceConfig {
   refreshTtlSeconds: number;
 }
 
-export class AuthError extends Error {
-  readonly statusCode: number;
-  readonly code: string;
-  readonly details?: unknown;
-
+export class AuthError extends AppError {
   constructor(statusCode: number, code: string, message: string, details?: unknown) {
-    super(message);
+    super(statusCode, code, message, details);
     this.name = 'AuthError';
-    this.statusCode = statusCode;
-    this.code = code;
-    this.details = details;
   }
 }
