@@ -38,20 +38,22 @@ This file is the **single source of progress** for the build. Any coding agent (
 
 > Agents switch between tools and models. This section is how the next agent knows where things stand. Keep it short, factual and current. Overwrite it each session; keep the log below for history.
 
-- **Current phase:** Phase 1 — Sign in with a verified college identity (owner-verified; Phase 2 is next)
-- **Current item:** Phase 1 is complete and **Owner verified** on 2026-12-04. The owner asked to end here. Phase 1 **Committed and tagged** stays unticked because the owner will merge `mobile-app-prototype` into `main` only after all phases are complete; the master-checklist line stays consistent with that (same as Phase 0).
-- **Last commit:** this owner-verification/docs commit (Phase 1 code commits: `fb210aa` API, `504882e` mobile, `82084d9` admin)
+- **Current phase:** Phase 2 — Find places and preview a road route. Reached the phase gate; **waiting for owner verification**.
+- **Current item:** All Phase 2 items are implemented and ticked; **Built** and **Checks pass** are ticked. **Owner verified** is not ticked until the owner runs the four verification steps on a real phone.
+- **Last commit:** `931a3ff` (Phase 2 code: `d2f73f3` endpoints, `8d45c2f` densification, `49decf0` mobile, `931a3ff` README). The handoff update is the next commit.
 - **Branch:** `mobile-app-prototype` (owner instructed all work to stay on this branch; `main` untouched; merge and all phase tags happen after the last phase)
-- **State of the repo:** builds. Phase 1 auth migration `20261203014854_phase_1_auth` applied to the real PostGIS DB. `npm run lint`, `npm run typecheck` and `npm test` pass (32 test executions: 10 shared, 22 API — 12 of the API tests are auth/rate-limit/authorization). Admin typechecks and `npm run build:admin` succeeds. The owner verified on a real phone: sign-up, email OTP, phone OTP, session persistence and the admin console all work. Existing `.env` has `ALLOWED_EMAIL_DOMAINS=your-college.edu`, `DEV_OTP_ECHO=false` and a generated admin password; OTPs appear as `[auth] ... OTP ...` in the API console.
-- **Waiting on owner:** nothing blocking. The next session starts Phase 2. The owner will say when to merge to `main` and tag after all phases; do not merge or tag before that.
+- **State of the repo:** builds. Phase 2 migrations `20261204000000_phase_2_places` applied to the real PostGIS DB; `npm run db:seed` loaded the 8 placeholder campus places. `npm run lint`, `npm run typecheck` and `npm test` pass: **17 shared + 54 API = 71 tests**. `npx expo export --platform android` bundles the app. Manual API checks against the real DB, OSRM and public Nominatim passed: campus search (no external call), landmark search + 7-day cache row, snap with label, reverse, pickup suggestions, saved places GET/PUT, and a real route preview. Could not run the app on a physical phone from this environment.
+- **Waiting on owner:** the four Phase 2 verification steps in `TASKS.md` (search a campus place and a landmark; drop a snapping pin with a label; save a place and restart the app; preview a route with a plausible polyline and ETA). Test accounts: `demo.passenger@bmsce.ac.in` / `demo.rider@bmsce.ac.in` (email OTP in the API console; add a phone with the console OTP). The public Nominatim instance was reachable during manual checks; if it is down, campus search and snapping still work and landmark search shows an error.
 - **Known issues / blockers:**
   - **D1:** public OSM tiles are only a development/small-demo workaround; replace the source before a real student pilot (Phase 11 item, owner approval required).
+  - **Placeholders:** `seed/places.json` uses placeholder campus names/coordinates near the configured centre. Replace them with surveyed campus places before a demo.
+  - Public Nominatim is rate-limited to 1 request/second with a 7-day cache; it is not suitable for a busy pilot. Use a self-hosted instance before real traffic (later phase, owner decision).
+  - Owner must verify real-device map taps, keyboard/debounce behaviour and Expo Go rendering; only the Android JS bundle and API contracts were verified here.
   - `npm audit` still reports dev-dependency advisories; scheduled for Phase 11 hardening.
-  - Admin sessions are 8 hours in `localStorage`; no admin password reset or MFA yet (documented in the README).
 - **How to run right now:**
   ```bash
   npm install
-  npm run gen:secrets          # then edit .env (domains, admin email/password, campus centre, OSM URL, LAN IP)
+  npm run gen:secrets          # then edit .env (domains, admin email/password, campus centre, OSM URL, LAN IP, Nominatim contact)
   npm run db:up
   npm run db:migrate
   npm run routing:prepare      # needs OSM_EXTRACT_URL
@@ -65,6 +67,7 @@ This file is the **single source of progress** for the build. Any coding agent (
 
 | Date | Tool / model | What was done | Result |
 |---|---|---|---|
+| 2026-12-04 | opencode / DeepSeek V4.1 Flash Free | Built Phase 2: `places`/`saved_places` migrations, placeholder campus seed, OSRM routing adapter, Nominatim geocoder with 1 req/s queue + 7-day cache, campus-first search, place/snap/reverse/pickup/saved/route-preview endpoints, 50 m route densification with cell keys, mobile search/pin-snap/saved chips/route preview, tests and README. Verified API endpoints against the real DB, OSRM and Nominatim and exported the Android JS bundle. | All Phase 2 items plus Built and Checks pass ticked; lint/typecheck/test green (17 shared + 54 API); awaiting owner device verification; no merge/tag |
 | 2026-12-04 | opencode / DeepSeek V4.1 Flash Free | Owner verified Phase 1 on a real phone (sign-up, email OTP, phone OTP, session persistence, admin console). Recorded the confirmation, the 8-hour admin-token decision and the deferred merge/tag plan; ended the session. | **Owner verified** ticked; session ended; merge to `main`/tags deferred until all phases are complete |
 | 2026-12-03 | opencode / DeepSeek V4.1 Flash Free | Built Phase 1: auth schema/migration, shared Zod contracts, AuthService + Prisma adapter, email/phone OTP, refresh rotation with family revocation, rate limits, `/me`, admin login/users, mobile auth screens + SecureStore + auth gate + profile, admin login/users table, seed, tests, README. Reached the phase gate. | All Phase 1 items plus Built and Checks pass ticked; lint/typecheck/test green (22 API tests); awaiting owner device verification; no merge/tag |
 | 2026-12-03 | opencode / DeepSeek V4.1 Flash Free | Owner allowed TCP 3000 through UFW; `/health` and the status chip work on the phone. Recorded Phase 0 owner verification and the deferred merge/tag. | **Owner verified** ticked; merge to `main` and `phase-0` tag deferred at the owner's request; no code changes |
@@ -82,6 +85,7 @@ Record every decision the owner approved, with the date. Agents must not deviate
 | 2026-12-03 | Do not merge `mobile-app-prototype` into `main` or tag `phase-0` yet, even though Phase 0 is owner-verified | Owner's explicit chat instruction | Owner (chat instruction, 2026-12-03) |
 | 2026-12-03 | Admin access tokens last 8 hours and carry `aud: 'campus-pool-admin'`; student tokens last 15 minutes and cannot open admin routes | `APP.md` requires a separate admin audience but leaves the lifetime open; 8 hours avoids constant re-login during a demo while staying bounded | Owner confirmed 8 hours on 2026-12-04 |
 | 2026-12-04 | Keep `mobile-app-prototype` as the working branch and merge it into `main` only once **all** phases are complete; no phase tags until then | Owner's explicit chat instruction | Owner (chat instruction, 2026-12-04) |
+| 2026-12-04 | Phase 2 details left open by APP.md: campus-place matches short-circuit Nominatim; external results live in `places` (`GEOCODE_CACHE`, `query_key`, 7-day TTL); `PUT /me/saved-places` replaces the whole list (max 10, server-regenerated ids); `seed/places.json` ships placeholders | Follows APP.md 3.3, 5 and 10; no change to matching or fares. Placeholder seed is required by APP.md 16 because real campus coordinates must not be invented | Agent decision within APP.md (recorded for transparency) |
 
 ### Questions for the owner
 
@@ -203,8 +207,8 @@ Record every decision the owner approved, with the date. Agents must not deviate
 4. Preview a route between two real points: the polyline follows real roads and the ETA is plausible.
 
 **Gate**
-- [ ] Built
-- [ ] Checks pass
+- [x] Built
+- [x] Checks pass
 - [ ] Owner verified: _(confirmation + date)_
 - [ ] Committed and tagged `phase-2`
 
