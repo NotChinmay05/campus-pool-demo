@@ -24,6 +24,11 @@ enum OtpChannel {
   PHONE
 }
 
+enum PlaceSource {
+  SEED
+  GEOCODE_CACHE
+}
+
 model User {
   id              String     @id @default(uuid()) @db.Uuid
   email           String     @unique
@@ -45,8 +50,9 @@ model User {
   createdAt       DateTime   @default(now()) @map("created_at")
   updatedAt       DateTime   @updatedAt @map("updated_at")
 
-  sessions   Session[]
-  pushTokens PushToken[]
+  sessions    Session[]
+  pushTokens  PushToken[]
+  savedPlaces SavedPlace[]
 
   @@map("users")
 }
@@ -95,4 +101,36 @@ model PushToken {
 
   @@index([userId])
   @@map("push_tokens")
+}
+
+/// Searchable places: seeded campus spots and cached Nominatim results.
+/// `geom` is declared Unsupported so PostGIS DDL lives in the raw-SQL migration.
+model Place {
+  id        String                      @id @default(uuid()) @db.Uuid
+  name      String
+  category  String?
+  geom      Unsupported("geometry(Point,4326)")
+  source    PlaceSource
+  queryKey  String?                     @map("query_key")
+  createdAt DateTime                    @default(now()) @map("created_at")
+  updatedAt DateTime                    @updatedAt @map("updated_at")
+
+  @@index([source])
+  @@index([queryKey])
+  @@map("places")
+}
+
+/// A user's personal shortcuts, stored as plain coordinates (not PostGIS).
+model SavedPlace {
+  id        String   @id @default(uuid()) @db.Uuid
+  userId    String   @map("user_id") @db.Uuid
+  user      User     @relation(fields: [userId], references: [id], onDelete: Cascade)
+  label     String
+  lat       Float
+  lng       Float
+  createdAt DateTime @default(now()) @map("created_at")
+  updatedAt DateTime @updatedAt @map("updated_at")
+
+  @@index([userId])
+  @@map("saved_places")
 }

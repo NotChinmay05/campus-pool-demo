@@ -183,7 +183,7 @@ Record every decision the owner approved, with the date. Agents must not deviate
 **Feature:** Search places by name, drop a pin that snaps to the nearest road, save places, and see a real road route between two points.
 **Depends on:** Phase 1. **Spec:** Sections 3.3, 5 (places, saved_places), 7.1 (steps 1-4), 10 (Places, Routes), 13.3 (Home).
 
-- [ ] Migrations: `places`, `saved_places`
+- [x] Migrations: `places`, `saved_places`
 - [ ] Seed: campus places from `seed/places.json` (placeholder entries + README note on replacing them)
 - [ ] `RoutingProvider` interface + OSRM implementation (route with geometry and distance/duration annotations, nearest, optional foot walking distance); errors handled (OSRM down, no route)
 - [ ] `GeocodingProvider` interface + Nominatim implementation: cache table, 1 req/s queue, valid User-Agent, campus places searched first
