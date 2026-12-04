@@ -155,6 +155,14 @@ docker compose --profile foot up -d osrm-foot
 OSRM health is checked with a real nearest-road query at your configured campus centre. If OSRM is
 running but does not cover that point, `/health` correctly reports routing as down.
 
+### Campus places
+
+`npm run db:seed` loads `seed/places.json` into the `places` table (source `SEED`). The committed
+file contains **placeholder** names and coordinates near the configured campus centre; they are not
+surveyed college locations. Replace the entries with your campus's real gates, hostels, library,
+departments, canteen and nearby metro/bus stops before a demo. The seed replaces only `SEED` rows,
+so it is safe to run again. Places are searched before Nominatim.
+
 ## Running on real phones
 
 1. Laptop and phone on the **same Wi-Fi**.

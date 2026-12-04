@@ -1,0 +1,10 @@
+[
+  { "name": "Campus Main Gate", "category": "gate", "lat": 12.9408, "lng": 77.5662 },
+  { "name": "Central Library", "category": "library", "lat": 12.9416, "lng": 77.5673 },
+  { "name": "Computer Science Block", "category": "department", "lat": 12.9421, "lng": 77.5661 },
+  { "name": "Canteen", "category": "food", "lat": 12.9409, "lng": 77.568 },
+  { "name": "Sports Ground", "category": "sports", "lat": 12.943, "lng": 77.5675 },
+  { "name": "Hostel Block", "category": "hostel", "lat": 12.9398, "lng": 77.5658 },
+  { "name": "Metro Station (placeholder)", "category": "transit", "lat": 12.9445, "lng": 77.5685 },
+  { "name": "City Bus Stop (placeholder)", "category": "transit", "lat": 12.939, "lng": 77.569 }
+]

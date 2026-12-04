@@ -1,10 +1,19 @@
 /**
- * Phase 1 seed: the test admin from env and a couple of demo students.
- * Offers, requests, proposals, rides, ratings and location points are never seeded.
+ * Seed data: campus places from seed/places.json, the test admin from env and a
+ * couple of demo students. Offers, requests, proposals, rides, ratings and
+ * location points are never seeded.
  */
+import { randomUUID } from 'node:crypto';
+import { readFileSync } from 'node:fs';
+import { dirname, resolve } from 'node:path';
+import { fileURLToPath } from 'node:url';
 import { PrismaClient } from '@prisma/client';
+import { z } from 'zod';
 import { hashPassword } from '../src/auth/crypto.js';
 import { loadEnv } from '../src/env.js';
+
+const here = dirname(fileURLToPath(import.meta.url));
+const PLACES_PATH = resolve(here, '../../../seed/places.json');
 
 interface DemoUser {
   localPart: string;
@@ -16,6 +25,42 @@ const DEMO_USERS: DemoUser[] = [
   { localPart: 'demo.passenger', name: 'Demo Passenger', department: 'Computer Science' },
   { localPart: 'demo.rider', name: 'Demo Rider', department: 'Electronics' },
 ];
+
+const placeSeedSchema = z.object({
+  name: z.string().trim().min(1).max(120),
+  category: z.string().trim().min(1).max(60),
+  lat: z.number().min(-90).max(90),
+  lng: z.number().min(-180).max(180),
+});
+
+const placesSeedSchema = z.array(placeSeedSchema).min(1);
+
+/** Replaces the SEED rows only; cached Nominatim rows are left untouched. */
+async function seedPlaces(prisma: PrismaClient): Promise<number> {
+  const raw = JSON.parse(readFileSync(PLACES_PATH, 'utf8')) as unknown;
+  const places = placesSeedSchema.parse(raw);
+
+  await prisma.$transaction(async (tx) => {
+    await tx.$executeRaw`DELETE FROM places WHERE source = 'SEED'`;
+    for (const place of places) {
+      await tx.$executeRaw`
+        INSERT INTO places (id, name, category, geom, source, query_key, created_at, updated_at)
+        VALUES (
+          ${randomUUID()}::uuid,
+          ${place.name},
+          ${place.category},
+          ST_SetSRID(ST_MakePoint(${place.lng}, ${place.lat}), 4326),
+          'SEED',
+          NULL,
+          now(),
+          now()
+        )
+      `;
+    }
+  });
+
+  return places.length;
+}
 
 async function main(): Promise<void> {
   const env = loadEnv();
@@ -48,6 +93,9 @@ async function main(): Promise<void> {
       },
     });
     console.log(`Admin ready: ${admin.email}`);
+
+    const placeCount = await seedPlaces(prisma);
+    console.log(`Campus places ready: ${placeCount} from seed/places.json`);
 
     const domain = env.ALLOWED_EMAIL_DOMAINS[0];
     if (!domain) {
