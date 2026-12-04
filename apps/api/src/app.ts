@@ -8,10 +8,14 @@ import { serializerCompiler, validatorCompiler } from '@fastify/type-provider-zo
 import Fastify, { type FastifyError, type FastifyInstance } from 'fastify';
 import type { AuthService } from './auth/service.js';
 import { AppError } from './errors.js';
+import type { PlacesService } from './modules/places/service.js';
+import type { RoutingProvider } from './providers/routing.js';
 import { adminRoutes } from './routes/admin.js';
 import { authRoutes } from './routes/auth.js';
 import { healthRoutes } from './routes/health.js';
 import { meRoutes } from './routes/me.js';
+import { placesRoutes } from './routes/places.js';
+import { routePreviewRoutes } from './routes/routes.js';
 
 export interface AuthAppDependencies {
   service: AuthService;
@@ -31,6 +35,10 @@ export interface AppDependencies {
   adminDistDir?: string;
   /** Auth routes and plugins are registered only when provided. */
   auth?: AuthAppDependencies;
+  /** Place search/snap endpoints; registered only together with auth. */
+  places?: { service: PlacesService };
+  /** Route preview endpoint; registered only together with auth. */
+  routingPreview?: { provider: RoutingProvider };
 }
 
 const DEFAULT_ACCESS_TTL_S = 15 * 60;
@@ -133,6 +141,17 @@ export async function buildApp(deps: AppDependencies): Promise<FastifyInstance> 
     await app.register(adminRoutes, {
       deps: { service: auth.service, adminAccessTokenTtlSeconds, adminLoginRateLimitMax },
     });
+
+    if (deps.places) {
+      await app.register(placesRoutes, {
+        deps: { service: deps.places.service, authService: auth.service },
+      });
+    }
+    if (deps.routingPreview) {
+      await app.register(routePreviewRoutes, {
+        deps: { provider: deps.routingPreview.provider, authService: auth.service },
+      });
+    }
   }
 
   if (deps.adminDistDir && existsSync(deps.adminDistDir)) {

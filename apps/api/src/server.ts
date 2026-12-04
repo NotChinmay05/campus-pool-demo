@@ -7,6 +7,10 @@ import { createPrismaAuthStore } from './auth/prisma-store.js';
 import { AuthService } from './auth/service.js';
 import { loadEnv } from './env.js';
 import { checkDatabase, checkRouting } from './health/checks.js';
+import { PrismaPlacesStore } from './modules/places/prisma-store.js';
+import { PlacesService } from './modules/places/service.js';
+import { NominatimGeocodingProvider } from './providers/geocoding.js';
+import { OsrmRoutingProvider } from './providers/routing.js';
 
 const here = dirname(fileURLToPath(import.meta.url));
 
@@ -35,6 +39,21 @@ async function main(): Promise<void> {
       refreshTtlSeconds: REFRESH_TTL_SECONDS,
     },
   });
+  const routingProvider = new OsrmRoutingProvider({
+    baseUrl: env.OSRM_URL,
+    ...(env.OSRM_FOOT_URL ? { footUrl: env.OSRM_FOOT_URL } : {}),
+  });
+  const geocodingProvider = new NominatimGeocodingProvider({
+    baseUrl: env.NOMINATIM_URL,
+    contactEmail: env.NOMINATIM_CONTACT_EMAIL,
+    appUrl: env.PUBLIC_BASE_URL,
+  });
+  const placesService = new PlacesService({
+    store: new PrismaPlacesStore(prisma),
+    geocoding: geocodingProvider,
+    routing: routingProvider,
+  });
+
   const app = await buildApp({
     checkDatabase: () => checkDatabase(prisma),
     checkRouting: () =>
@@ -46,6 +65,8 @@ async function main(): Promise<void> {
     logger: true,
     adminDistDir: resolve(here, '../../admin/dist'),
     auth: { service: authService, accessSecret: env.JWT_ACCESS_SECRET },
+    places: { service: placesService },
+    routingPreview: { provider: routingProvider },
   });
 
   const shutdown = async (signal: string): Promise<void> => {
